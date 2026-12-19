@@ -28,6 +28,12 @@ service cloud.firestore {
                     && request.resource.data.name is string
                     && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 24;
       allow delete: if isAdmin();
+
+      // Each person's liked videos, so they follow them to other devices.
+      match /likes/{videoId} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['at']);
+      }
     }
 
     // Bans: until = when it ends (far in the future for a permanent ban).
