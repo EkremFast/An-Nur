@@ -1,0 +1,8 @@
+{
+  "name": "an-nur",
+  "version": "1.0.0",
+  "description": "Admin-curated vertical video feed mixing YouTube, TikTok, Instagram and more",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

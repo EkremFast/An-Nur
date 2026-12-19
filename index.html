@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>An-Nur</title>
+<style>
+  :root { --accent: #f5c542; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #feed { height: 100dvh; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+  #feed::-webkit-scrollbar { display: none; }
+  .slide { position: relative; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: flex; justify-content: center; align-items: center; }
+  .frame { position: relative; height: 100%; width: 100%; max-width: calc(100dvh * 9 / 16); background: #111; overflow: hidden; }
+  @media (min-width: 700px) { .frame { border-radius: 14px; height: calc(100% - 24px); } }
+  .frame iframe, .frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .poster { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(0px); display: flex; align-items: center; justify-content: center; }
+  .poster .ph { font-size: 15px; opacity: .7; text-align: center; padding: 20px; }
+  .spinner { width: 38px; height: 38px; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .side { position: absolute; right: 10px; bottom: 110px; display: flex; flex-direction: column; gap: 16px; z-index: 5; }
+  @media (min-width: 700px) { .side { right: calc(50% - (100dvh * 9 / 32) - 64px); bottom: 40px; } }
+  .side a, .side button { width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(40,40,40,.75); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; font-size: 20px; backdrop-filter: blur(6px); }
+  .side a:hover, .side button:hover { background: rgba(70,70,70,.9); }
+  .badge { position: absolute; left: 12px; top: 64px; z-index: 4; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); pointer-events: none; }
+  .caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 72px 22px 16px; z-index: 4; font-size: 15px; line-height: 1.35; background: linear-gradient(transparent, rgba(0,0,0,.7)); pointer-events: none; }
+  .caption:empty { display: none; }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top)); background: linear-gradient(rgba(0,0,0,.6), transparent); pointer-events: none; }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  header .tools { display: flex; gap: 8px; pointer-events: auto; }
+  header button { border: 0; background: rgba(40,40,40,.75); color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; backdrop-filter: blur(6px); }
+  header button.on { background: var(--accent); color: #000; }
+  .empty { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; opacity: .85; }
+  .empty a { color: var(--accent); }
+  #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: rgba(30,30,30,.95); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  .nav { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 10px; z-index: 10; }
+  @media (min-width: 900px) { .nav { display: flex; } }
+  .nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(60,60,60,.8); color: #fff; font-size: 18px; cursor: pointer; }
+  #brainBtn { font-variant-numeric: tabular-nums; }
+  #brain { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
+  #brain.open { display: flex; }
+  #brain .sheet { width: 100%; max-width: 460px; max-height: 75dvh; overflow-y: auto; background: #18181b; border-radius: 16px 16px 0 0; padding: 20px; }
+  #brain h3 { margin-bottom: 4px; } #brain .muted { color: #9a9aa2; font-size: 13px; }
+  #brain .bar { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+  #brain .bar i { flex: 1; height: 8px; border-radius: 4px; background: #2a2a2f; position: relative; overflow: hidden; }
+  #brain .bar i b { position: absolute; top: 0; bottom: 0; left: 50%; }
+  #brain .bar span { width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #brain .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; text-align: center; }
+  #brain .stats div { background: #222227; border-radius: 10px; padding: 10px 4px; } #brain .stats strong { display: block; font-size: 20px; }
+  #brain button { margin-top: 12px; border: 0; border-radius: 8px; padding: 8px 12px; background: #2a2a2f; color: #ddd; cursor: pointer; }
+  .repeat { position: absolute; left: 12px; top: 92px; z-index: 4; font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(245,197,66,.9); color: #000; font-weight: 600; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">An-Nur</h1>
+  <div class="tools">
+    <button id="brainBtn" title="Your For You algorithm">🧠 0</button>
+    <button id="soundBtn" title="Sound">🔇 Tap for sound</button>
+  </div>
+</header>
+<main id="feed"></main>
+<div class="nav"><button id="up" title="Previous (↑)">▲</button><button id="down" title="Next (↓)">▼</button></div>
+<div id="toast"></div>
+<div id="brain"><div class="sheet" id="brainSheet"></div></div>
+
+<script>
+/* ================================================================
+   Feed player
+   ================================================================ */
+const PLATFORM = {
+  youtube:   { label: "YouTube",   color: "#ff0033" },
+  tiktok:    { label: "TikTok",    color: "#25f4ee" },
+  instagram: { label: "Instagram", color: "#e1306c" },
+  facebook:  { label: "Facebook",  color: "#1877f2" },
+  vimeo:     { label: "Vimeo",     color: "#1ab7ea" },
+  video:     { label: "Video",     color: "#aaaaaa" },
+};
+const feed = document.getElementById("feed");
+let library = [];          // every video the admins added
+let globalStats = {};      // anonymous watch stats from all viewers
+let queue = [];            // what this viewer is scrolling through (grows forever)
+let current = -1;
+let sound = false;
+
+function embedUrl(it) {
+  const mute = sound ? 0 : 1;
+  switch (it.platform) {
+    case "youtube":   return `https://www.youtube.com/embed/${it.embedId}?autoplay=1&mute=${mute}&playsinline=1&loop=1&playlist=${it.embedId}&rel=0&modestbranding=1`;
+    case "tiktok":    return `https://www.tiktok.com/player/v1/${it.embedId}?autoplay=1&loop=1&music_info=1&description=1&rel=0`;
+    case "instagram": return `https://www.instagram.com/${it.kind || "reel"}/${it.embedId}/embed/`;
+    case "facebook":  return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(it.embedId)}&show_text=false&autoplay=true&mute=${mute}`;
+    case "vimeo":     return `https://player.vimeo.com/video/${it.embedId}?autoplay=1&loop=1&muted=${mute}&playsinline=1`;
+  }
+}
+const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function appendSlide(it, note) {
+  const i = queue.push(it) - 1;
+  const p = PLATFORM[it.platform] || PLATFORM.video;
+  const img = it.platform === "youtube" ? `https://i.ytimg.com/vi/${it.embedId}/hqdefault.jpg` : "";
+  const el = document.createElement("section");
+  el.className = "slide"; el.dataset.i = i;
+  el.innerHTML = `
+    <div class="frame">
+      <div class="poster" style="${img ? `background-image:url('${img}')` : ""}"><div class="spinner"></div></div>
+      <div class="badge" style="color:${p.color}">● ${p.label}</div>
+      ${note ? `<div class="repeat">${esc(note)}</div>` : ""}
+      <div class="caption">${esc(it.caption)}</div>
+    </div>
+    <div class="side">
+      <a class="open" href="${esc(it.url)}" target="_blank" rel="noopener" title="Open on ${p.label}">↗</a>
+      <button class="share" title="Share">⤴</button>
+    </div>`;
+  feed.appendChild(el);
+  io.observe(el);
+}
+
+function mount(i) {
+  const slide = feed.children[i];
+  if (!slide || slide.dataset.mounted) return;
+  const it = queue[i];
+  let el;
+  if (it.platform === "video") {
+    el = document.createElement("video");
+    Object.assign(el, { src: it.embedId, autoplay: true, loop: true, playsInline: true, muted: !sound });
+    el.addEventListener("click", () => el.paused ? el.play() : el.pause());
+  } else {
+    el = document.createElement("iframe");
+    el.src = embedUrl(it);
+    el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write";
+    el.allowFullscreen = true;
+    el.referrerPolicy = "strict-origin-when-cross-origin";
+  }
+  el.className = "player";
+  slide.querySelector(".frame").prepend(el);
+  slide.dataset.mounted = "1";
+}
+function unmount(i) {
+  const slide = feed.children[i];
+  if (!slide?.dataset.mounted) return;
+  slide.querySelector(".player")?.remove();
+  delete slide.dataset.mounted;
+}
+
+function setCurrent(i) {
+  if (i === current) return;
+  endWatch();
+  const prev = current;
+  current = i;
+  if (prev >= 0) unmount(prev);           // only the visible video plays
+  mount(i);
+  startWatch(queue[i]);
+  // Keep the feed endless: always have a few videos picked ahead.
+  while (queue.length - i < 3 && library.length) {
+    const pick = agent.pickNext();
+    appendSlide(pick.video, pick.note);
+  }
+}
+
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting && e.intersectionRatio > 0.6) setCurrent(+e.target.dataset.i); });
+}, { root: feed, threshold: [0.6] });
+
+function go(delta) {
+  const next = Math.max(0, Math.min(queue.length - 1, current + delta));
+  feed.children[next]?.scrollIntoView({ behavior: "smooth" });
+}
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* ================================================================
+   Watch tracking: how long each video stays on screen
+   ================================================================ */
+let watching = null; // { video, ms, since }
+function startWatch(video) { watching = { video, ms: 0, since: document.hidden ? null : performance.now() }; }
+function pauseWatch() { if (watching?.since != null) { watching.ms += performance.now() - watching.since; watching.since = null; } }
+function resumeWatch() { if (watching && watching.since == null && !document.hidden) watching.since = performance.now(); }
+function endWatch() {
+  if (!watching) return;
+  pauseWatch();
+  const { video, ms } = watching; watching = null;
+  const seconds = ms / 1000;
+  agent.learn(video, seconds);
+  report({ videoId: video.id, seconds });
+}
+document.addEventListener("visibilitychange", () => document.hidden ? pauseWatch() : resumeWatch());
+window.addEventListener("pagehide", endWatch);
+
+function report(event) {
+  const body = JSON.stringify({ ...event, viewerId: agent.viewerId });
+  if (navigator.sendBeacon) navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }));
+  else fetch("/api/events", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true });
+}
+
+/* ================================================================
+   The For You agent
+   Each viewer has their own agent, stored on their device.
+   It earns points (reward) when the viewer watches longer, and loses
+   points on quick skips. After every video it adjusts what it thinks the
+   viewer likes (platform, tags, creator, the video itself), then picks
+   the next video it expects to earn the most points, with a little
+   exploration so it keeps discovering new tastes.
+   ================================================================ */
+const agent = (() => {
+  const KEY = "annur-agent-v1";
+  const LEARNING_RATE = 0.25;
+  const EXPLORE = 0.12;            // chance of a random pick
+  let s;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s) s = { viewerId: crypto.randomUUID?.() || String(Math.random()).slice(2), w: {}, n: {}, seen: {}, points: 0, rounds: 0, totalSeconds: 0 };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+
+  function features(v) {
+    const f = ["platform:" + v.platform, "video:" + v.id];
+    (v.tags || []).forEach(t => f.push("tag:" + t));
+    if (v.creator) f.push("creator:" + v.creator);
+    return f;
+  }
+  // Predicted reward for this viewer
+  function predict(v) {
+    const f = features(v);
+    return f.reduce((sum, k) => sum + (s.w[k] || 0), 0) / Math.sqrt(f.length);
+  }
+  // Reward: watching earns points, skipping costs them
+  function reward(seconds) {
+    if (seconds < 2) return -1;                       // swiped past
+    if (seconds < 5) return -0.3;
+    return Math.min(2, Math.log2(seconds / 5) * 0.6 + 0.3); // longer watch, more points (capped)
+  }
+
+  function learn(v, seconds) {
+    const r = reward(seconds);
+    const err = r - predict(v);
+    const f = features(v);
+    f.forEach(k => {
+      s.w[k] = (s.w[k] || 0) + LEARNING_RATE * err / Math.sqrt(f.length);
+      s.n[k] = (s.n[k] || 0) + 1;
+    });
+    const seen = s.seen[v.id] || (s.seen[v.id] = { views: 0, seconds: 0, last: 0 });
+    seen.views++; seen.seconds += seconds; seen.last = Date.now();
+    s.points = Math.round((s.points + r * 10) * 10) / 10;
+    s.rounds++; s.totalSeconds += seconds;
+    persist();
+    updatePointsChip(r);
+  }
+
+  // Popularity among everyone, as a hint for videos this viewer hasn't seen
+  function popularity(v) {
+    const g = globalStats[v.id];
+    if (!g || !g.views) return 0;
+    const avg = g.seconds / g.views, skipRate = g.skips / g.views;
+    return Math.min(1, avg / 30) - skipRate * 0.5;
+  }
+
+  function pickNext() {
+    const keepOut = Math.min(5, library.length - 1);
+    const recent = new Set(keepOut > 0 ? queue.slice(-keepOut).map(v => v.id) : []);
+    const pool = library.filter(v => !recent.has(v.id));
+    const unseen = pool.filter(v => !s.seen[v.id]);
+    // Unseen videos come first. Once everything has been seen, the feed keeps
+    // going: least-watched videos come back first, leaning towards what this
+    // viewer enjoys (a favourite can come back before a disliked one).
+    const loop = !unseen.length;
+    const candidates = loop ? pool : unseen;
+    const minViews = loop ? Math.min(...pool.map(v => s.seen[v.id].views)) : 0;
+    const noteFor = v => !loop ? "" : s.seen[v.id].views <= minViews ? "↻ You might have missed this" : "↻ Watch again";
+    if (Math.random() < EXPLORE) { const v = candidates[Math.floor(Math.random() * candidates.length)]; return { video: v, note: noteFor(v) }; }
+    const logR = Math.log(s.rounds + 2);
+    let best = null, bestScore = -Infinity;
+    for (const v of candidates) {
+      const tries = Math.min(...features(v).filter(k => !k.startsWith("video:")).map(k => s.n[k] || 0));
+      const curiosity = 0.5 * Math.sqrt(logR / (1 + tries));  // try things it knows little about
+      const views = s.seen[v.id]?.views || 0;
+      const score = predict(v) + 0.4 * popularity(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.05;
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    return { video: best, note: noteFor(best) };
+  }
+
+  function likes() {
+    return Object.entries(s.w)
+      .filter(([k]) => !k.startsWith("video:") && (s.n[k] || 0) >= 1)
+      .map(([k, w]) => ({ k, w, n: s.n[k] }))
+      .sort((a, b) => b.w - a.w);
+  }
+  function reset() { localStorage.removeItem(KEY); location.reload(); }
+
+  return {
+    learn, pickNext, likes, reset,
+    get viewerId() { return s.viewerId; },
+    get points() { return s.points; },
+    get rounds() { return s.rounds; },
+    get totalSeconds() { return s.totalSeconds; },
+    get seenCount() { return Object.keys(s.seen).length; },
+    firstPick() { return pickNext(); },
+  };
+})();
+
+function updatePointsChip(delta) {
+  const b = document.getElementById("brainBtn");
+  b.textContent = `🧠 ${Math.round(agent.points)}`;
+  if (delta !== undefined) {
+    b.style.transition = "none"; b.style.background = delta >= 0 ? "#2f7d46" : "#8a2b2b";
+    requestAnimationFrame(() => { b.style.transition = "background 1s"; b.style.background = ""; });
+  }
+}
+
+function openBrain() {
+  const L = agent.likes();
+  const name = k => { const [t, v] = k.split(":"); return t === "platform" ? (PLATFORM[v]?.label || v) : t === "tag" ? "#" + v : t === "creator" ? "@" + v : v; };
+  const bar = ({ k, w }) => {
+    const pct = Math.min(50, Math.abs(w) * 30);
+    const style = w >= 0 ? `left:50%;width:${pct}%;background:#4ade80` : `left:${50 - pct}%;width:${pct}%;background:#f87171`;
+    return `<div class="bar"><span>${esc(name(k))}</span><i><b style="${style}"></b></i></div>`;
+  };
+  const mins = Math.round(agent.totalSeconds / 60);
+  document.getElementById("brainSheet").innerHTML = `
+    <h3>🧠 Your For You algorithm</h3>
+    <div class="muted">It earns points when you keep watching and loses them when you swipe past quickly. It uses that to learn what to show you next. This stays on your device.</div>
+    <div class="stats">
+      <div><strong>${Math.round(agent.points)}</strong>points</div>
+      <div><strong>${agent.seenCount}/${library.length}</strong>seen</div>
+      <div><strong>${mins}</strong>min watched</div>
+    </div>
+    <b>What it thinks you like</b>
+    ${L.length ? L.slice(0, 12).map(bar).join("") : `<div class="muted" style="margin-top:6px">Still learning. Watch a few videos.</div>`}
+    <button id="resetBrain">Reset my algorithm</button> <button id="closeBrain">Close</button>`;
+  document.getElementById("brain").classList.add("open");
+  document.getElementById("resetBrain").onclick = () => confirm("Forget everything it learned about you?") && agent.reset();
+  document.getElementById("closeBrain").onclick = () => document.getElementById("brain").classList.remove("open");
+}
+document.getElementById("brainBtn").onclick = openBrain;
+document.getElementById("brain").onclick = e => { if (e.target.id === "brain") e.target.classList.remove("open"); };
+
+/* ================================================================
+   Controls
+   ================================================================ */
+document.getElementById("soundBtn").onclick = e => {
+  sound = !sound;
+  e.currentTarget.textContent = sound ? "🔊" : "🔇 Tap for sound";
+  e.currentTarget.classList.toggle("on", sound);
+  unmount(current); mount(current);
+};
+document.getElementById("up").onclick = () => go(-1);
+document.getElementById("down").onclick = () => go(1);
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); go(1); }
+  if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); go(-1); }
+});
+feed.addEventListener("click", async e => {
+  const slide = e.target.closest(".slide"); if (!slide) return;
+  const it = queue[+slide.dataset.i];
+  if (e.target.closest(".open")) { agent.learn(it, 30); report({ videoId: it.id, action: "open" }); }
+  if (e.target.closest(".share")) {
+    agent.learn(it, 60); report({ videoId: it.id, action: "share" });
+    const link = `${location.origin}/#${it.id}`;
+    if (navigator.share) { try { await navigator.share({ url: link }); } catch {} }
+    else { await navigator.clipboard.writeText(link); toast("Link copied"); }
+  }
+});
+
+/* ================================================================
+   Start
+   ================================================================ */
+(async () => {
+  try {
+    const cfg = await fetch("/api/config").then(r => r.json());
+    document.title = cfg.siteName;
+    document.getElementById("title").textContent = cfg.siteName;
+  } catch {}
+  [library, globalStats] = await Promise.all([
+    fetch("/api/videos").then(r => r.json()).catch(() => []),
+    fetch("/api/stats").then(r => r.json()).catch(() => ({})),
+  ]);
+  updatePointsChip();
+  if (!library.length) {
+    feed.innerHTML = `<div class="empty"><h2>No videos yet</h2><p>Admins can add links on the <a href="/admin">admin page</a>.</p></div>`;
+    return;
+  }
+  // A shared link opens that video first; otherwise the agent picks.
+  const shared = library.find(v => v.id === location.hash.slice(1));
+  if (shared) appendSlide(shared); else { const p = agent.firstPick(); appendSlide(p.video, p.note); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<style>
+  :root { --accent: #f5c542; --bg: #0e0e10; --card: #1a1a1d; --line: #2c2c31; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: #eee; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h1 span { color: var(--accent); }
+  .muted { color: #999; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 18px; }
+  textarea, input { width: 100%; background: #111; color: #eee; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; }
+  textarea { min-height: 110px; resize: vertical; }
+  button { background: var(--accent); color: #000; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; font: inherit; font-weight: 600; }
+  button.ghost { background: transparent; color: #ccc; border: 1px solid var(--line); font-weight: 400; padding: 6px 10px; }
+  button.danger { color: #ff6b6b; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .item { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .thumb { width: 54px; height: 72px; flex: none; border-radius: 6px; background: #222 center/cover; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; text-align: center; }
+  .info { flex: 1; min-width: 0; }
+  .info a { color: #9cc3ff; font-size: 13px; word-break: break-all; }
+  .info input { margin-top: 6px; padding: 6px 8px; font-size: 14px; }
+  .actions { display: flex; flex-direction: column; gap: 4px; }
+  .msg { font-size: 14px; margin-top: 10px; white-space: pre-line; }
+  .ok { color: #6bd68a; } .err { color: #ff8080; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  a.view { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>Admin · <span id="siteName">An-Nur</span></h1><div class="muted">Add links and they show up in the feed.</div></div>
+    <a class="view" href="/" target="_blank">View feed ↗</a>
+  </div>
+
+  <div id="login" class="card">
+    <b>Admin password</b>
+    <div class="row"><input id="pw" type="password" placeholder="Password" style="flex:1"><button id="loginBtn">Log in</button></div>
+    <div id="loginMsg" class="msg err"></div>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="card">
+      <b>Add videos</b>
+      <div class="muted" style="margin:4px 0 10px">Paste one or more links, one per line. YouTube (Shorts or normal), TikTok, Instagram Reels and posts, Facebook, Vimeo, or a direct .mp4 link.</div>
+      <textarea id="links" placeholder="https://www.youtube.com/shorts/...&#10;https://www.tiktok.com/@user/video/...&#10;https://www.instagram.com/reel/..."></textarea>
+      <input id="caption" placeholder="Caption (optional, applies to every link above)" style="margin-top:8px">
+      <input id="tags" placeholder="Tags, comma separated (optional), e.g. quran, reminder, nasheed" style="margin-top:8px">
+      <div class="muted" style="margin-top:6px">Tags help the For You algorithm learn what each viewer likes.</div>
+      <div class="row"><button id="addBtn">Add to feed</button><button class="ghost" id="logoutBtn">Log out</button></div>
+      <div id="addMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <div class="top"><b>In the feed (<span id="count">0</span>)</b><span class="muted">Each viewer's order is picked by the For You algorithm</span></div>
+      <div id="list" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = { youtube: "#ff0033", tiktok: "#25f4ee", instagram: "#e1306c", facebook: "#1877f2", vimeo: "#1ab7ea", video: "#aaa" };
+let pw = sessionStorage.getItem("adminPw") || "";
+let items = [], stats = {};
+const statLine = s => !s || !s.views ? "No views yet" : `${s.views} views · ${s.viewers} people · avg ${Math.round(s.seconds / s.views)}s watched · ${Math.round(100 * s.skips / s.views)}% skipped` + (s.opens ? ` · ${s.opens} opened` : "") + (s.shares ? ` · ${s.shares} shared` : "");
+const $ = id => document.getElementById(id);
+const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", "X-Admin-Password": pw, ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { logout(); throw new Error("Session expired, log in again"); }
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+async function login() {
+  pw = $("pw").value || pw;
+  const res = await fetch("/api/login", { method: "POST", headers: { "X-Admin-Password": pw } });
+  if (!res.ok) { $("loginMsg").textContent = "Wrong password"; pw = ""; return; }
+  sessionStorage.setItem("adminPw", pw);
+  $("login").hidden = true; $("panel").hidden = false;
+  load();
+}
+function logout() { pw = ""; sessionStorage.removeItem("adminPw"); $("login").hidden = false; $("panel").hidden = true; }
+
+async function load() {
+  [items, stats] = await Promise.all([fetch("/api/videos").then(r => r.json()), fetch("/api/stats").then(r => r.json()).catch(() => ({}))]);
+  $("count").textContent = items.length;
+  $("list").innerHTML = items.length ? items.map((it, i) => `
+    <div class="item" data-id="${it.id}">
+      <div class="thumb" style="${it.platform === "youtube" ? `background-image:url('https://i.ytimg.com/vi/${it.embedId}/default.jpg')` : `color:${COLORS[it.platform]}`}">${it.platform === "youtube" ? "" : it.platform.toUpperCase()}</div>
+      <div class="info">
+        <a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>
+        <input class="cap" value="${esc(it.caption)}" placeholder="Caption">
+        <input class="tg" value="${esc((it.tags || []).join(", "))}" placeholder="Tags, comma separated">
+        <div class="muted" style="font-size:12px;margin-top:4px">${statLine(stats[it.id])}</div>
+      </div>
+      <div class="actions">
+        <button class="ghost up" ${i === 0 ? "disabled" : ""} title="Move up">▲</button>
+        <button class="ghost down" ${i === items.length - 1 ? "disabled" : ""} title="Move down">▼</button>
+        <button class="ghost danger del" title="Remove">✕</button>
+      </div>
+    </div>`).join("") : `<div class="muted">Nothing yet. Add some links above.</div>`;
+}
+
+async function add() {
+  const links = $("links").value.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  if (!links.length) return;
+  $("addBtn").disabled = true; $("addMsg").textContent = "Adding…"; $("addMsg").className = "msg";
+  try {
+    const r = await api("/api/admin/videos", { method: "POST", body: JSON.stringify({ links, caption: $("caption").value, tags: $("tags").value }) });
+    let msg = r.added.length ? `Added ${r.added.length} video${r.added.length > 1 ? "s" : ""}.` : "";
+    if (r.errors.length) msg += (msg ? "\n" : "") + r.errors.map(e => `✕ ${e.link}: ${e.error}`).join("\n");
+    $("addMsg").textContent = msg; $("addMsg").className = "msg " + (r.errors.length ? "err" : "ok");
+    $("links").value = r.errors.map(e => e.link).join("\n"); $("caption").value = ""; $("tags").value = "";
+    load();
+  } catch (e) { $("addMsg").textContent = e.message; $("addMsg").className = "msg err"; }
+  $("addBtn").disabled = false;
+}
+
+$("list").addEventListener("click", async e => {
+  const row = e.target.closest(".item"); if (!row) return;
+  const id = row.dataset.id, i = items.findIndex(x => x.id === id);
+  if (e.target.classList.contains("del")) {
+    if (!confirm("Remove this video from the feed?")) return;
+    await api(`/api/admin/videos/${id}`, { method: "DELETE" }); load();
+  }
+  if (e.target.classList.contains("up") || e.target.classList.contains("down")) {
+    const j = e.target.classList.contains("up") ? i - 1 : i + 1;
+    const ids = items.map(x => x.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+    await api("/api/admin/order", { method: "PUT", body: JSON.stringify({ ids }) }); load();
+  }
+});
+$("list").addEventListener("change", async e => {
+  const id = e.target.closest(".item")?.dataset.id; if (!id) return;
+  if (e.target.classList.contains("cap")) await api(`/api/admin/videos/${id}`, { method: "PATCH", body: JSON.stringify({ caption: e.target.value }) });
+  if (e.target.classList.contains("tg")) await api(`/api/admin/videos/${id}`, { method: "PATCH", body: JSON.stringify({ tags: e.target.value }) });
+});
+
+$("loginBtn").onclick = login;
+$("pw").addEventListener("keydown", e => e.key === "Enter" && login());
+$("addBtn").onclick = add;
+$("logoutBtn").onclick = logout;
+fetch("/api/config").then(r => r.json()).then(c => { $("siteName").textContent = c.siteName; document.title = "Admin · " + c.siteName; }).catch(() => {});
+if (pw) login();
+</script>
+</body>
+</html>
