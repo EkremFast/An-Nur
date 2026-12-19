@@ -1,6 +1,7 @@
 /* An-Nur moods: backgrounds and ambient sound.
-   Four moods: "rain", "cafe", "forest" (pictures in backgrounds/ with motion
-   drawn on top) and "calm" (drawn entirely on the canvas). Ambient sound is
+   Picture moods ("rain", "cafe", "nature", "sunset") rotate through similar
+   pictures in backgrounds/ with motion drawn on top; "calm" is drawn entirely
+   on the canvas. Ambient sound is
    synthesized in the browser, so there are no audio files. */
 (() => {
   const canvas = document.getElementById("bg");
@@ -63,15 +64,50 @@
      A picture (or looping video) fills the screen behind the feed, and the
      canvas adds gentle motion on top of it. */
   const layer = document.getElementById("bgimg");
-  function showPicture(m) {
-    const pics = {
-      rain: `<video autoplay muted loop playsinline poster="backgrounds/rain.jpg"><source src="backgrounds/rain.webm" type="video/webm"><source src="backgrounds/rain.mp4" type="video/mp4"></video>`,
-      cafe: `<img src="backgrounds/cafe.webp" alt="">`,
-      forest: `<img src="backgrounds/forest.webp" alt="">`,
+  // Each picture mood rotates through a set of similar backgrounds, cross-fading every 30 seconds.
+  const SETS = {
+    rain: [{ video: "rain" }, { src: "forest.webp" }, { src: "rain-city.webp" }, { src: "rain-window.webp" }, { src: "rain-lake.webp" }],
+    cafe: [{ src: "cafe.webp", leaves: true }, { src: "cafe-cabin.webp" }, { src: "cafe-room.webp" }, { src: "cafe-balcony.webp" }, { src: "cafe-curtains.webp" }],
+    nature: [{ src: "nature-lake.webp" }, { src: "nature-autumn.webp", leaves: true }, { src: "nature-camp.webp" }],
+    sunset: [{ src: "sunset-dusk.webp" }, { src: "sunset-road.webp" }, { src: "sunset-city.webp" }, { src: "sunset-clouds.webp" }, { src: "sunset-pink.webp" }, { src: "sunset-red.webp" }, { src: "sunset-gate.webp" }],
+  };
+  const SWITCH_MS = 30000;
+  let picTimer = 0, picIndex = 0, curPic = {}, picToken = 0;
+  function picEl(p) {
+    const el = p.video
+      ? Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, autoplay: !reduceMotion, poster: `backgrounds/${p.video}.jpg`,
+          innerHTML: `<source src="backgrounds/${p.video}.webm" type="video/webm"><source src="backgrounds/${p.video}.mp4" type="video/mp4">` })
+      : Object.assign(document.createElement("img"), { src: "backgrounds/" + p.src, alt: "", decoding: "async" });
+    el.className = "pic";
+    return el;
+  }
+  function showPic(p) {
+    curPic = p;
+    const el = picEl(p), token = ++picToken;
+    const ready = () => {
+      if (token !== picToken) return; // a newer picture was asked for meanwhile
+      layer.appendChild(el);
+      if (el.tagName === "VIDEO") el.play().catch(() => {});
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      // remove the old pictures once the new one has faded in
+      setTimeout(() => { if (token === picToken) [...layer.children].forEach(c => c !== el && c.remove()); }, 2200);
     };
-    layer.innerHTML = pics[m] || "";
-    const v = layer.querySelector("video");
-    if (v) { v.muted = true; if (reduceMotion) v.removeAttribute("autoplay"); else v.play().catch(() => {}); }
+    if (el.tagName === "IMG") { el.onload = ready; el.onerror = ready; } else ready();
+  }
+  function showPicture(m) {
+    clearInterval(picTimer);
+    const set = SETS[m];
+    if (!set) { layer.innerHTML = ""; curPic = {}; return; }
+    layer.innerHTML = "";
+    picIndex = 0;
+    showPic(set[0]);
+    // preload the rest so switching is seamless
+    set.slice(1).forEach(p => { if (p.src) new Image().src = "backgrounds/" + p.src; });
+    if (!reduceMotion && set.length > 1) picTimer = setInterval(() => {
+      if (document.hidden) return;
+      picIndex = (picIndex + 1) % set.length;
+      showPic(set[picIndex]);
+    }, SWITCH_MS);
   }
   function vignette(color, strength) {
     const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75);
@@ -103,11 +139,11 @@
 
   const rainPic = {
     picture: true,
-    init() { return { drops: makeDrops(Math.round(W * H / 26000)) }; },
+    init() { return { drops: makeDrops(Math.round(W * H / 14000)), ripples: [] }; },
     frame(s, dt) {
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = "rgba(4,10,20,.25)"; ctx.fillRect(0, 0, W, H); // a touch darker so the video stands out
-      streaks(s, dt, .35, H);
+      ctx.fillStyle = "rgba(4,10,20,.22)"; ctx.fillRect(0, 0, W, H); // a touch darker so the feed stands out
+      streaks(s, dt, curPic.video ? .3 : .45, H * .86);
       vignette("2,6,14", .65);
     },
   };
@@ -134,7 +170,7 @@
         ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
       }
       // a few autumn leaves drifting down
-      for (const l of s.leaves) {
+      for (const l of curPic.leaves ? s.leaves : []) {
         l.y += l.v * dt; l.x += Math.sin(s.t * l.sw + l.p) * 30 * dt; l.rot += dt * l.sw;
         if (l.y > H + 20) Object.assign(l, cafePic.leaf(false));
         ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
@@ -145,17 +181,58 @@
       vignette("30,14,4", .55);
     },
   };
-  const forestPic = {
+  const naturePic = {
     picture: true,
-    init() { return { drops: makeDrops(Math.round(W * H / 9000)), ripples: [] }; },
+    init() {
+      const flies = Array.from({ length: 26 }, () => ({ x: rand(0, W), y: rand(H * .35, H), p: rand(0, 6), s: rand(.3, .9) }));
+      return { flies, leaves: cafePic.init().leaves, motes: cafePic.init().motes.slice(0, 30), t: 0 };
+    },
     frame(s, dt) {
+      s.t += dt;
       ctx.clearRect(0, 0, W, H);
-      streaks(s, dt, .5, H * .8);   // the lake is the bottom of the picture
-      vignette("3,10,20", .55);
+      // fireflies wandering and pulsing
+      for (const f of s.flies) {
+        f.x += Math.sin(s.t * f.s + f.p) * 18 * dt; f.y += Math.cos(s.t * f.s * .8 + f.p) * 12 * dt;
+        const a = Math.max(0, Math.sin(s.t * f.s * 2 + f.p));
+        const r = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 10);
+        r.addColorStop(0, `rgba(230,255,150,${.8 * a})`); r.addColorStop(1, "rgba(230,255,150,0)");
+        ctx.fillStyle = r; ctx.beginPath(); ctx.arc(f.x, f.y, 10, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const l of curPic.leaves ? s.leaves : []) {
+        l.y += l.v * dt; l.x += Math.sin(s.t * l.sw + l.p) * 30 * dt; l.rot += dt * l.sw;
+        if (l.y > H + 20) Object.assign(l, cafePic.leaf(false));
+        ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
+        ctx.fillStyle = `hsla(${l.hue},85%,48%,.9)`; ctx.beginPath(); ctx.ellipse(0, 0, l.size, l.size * .5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      vignette("4,12,8", .5);
+    },
+  };
+  const sunsetPic = {
+    picture: true,
+    init() { return { motes: cafePic.init().motes.slice(0, 40), stars: [], next: 3, t: 0 }; },
+    frame(s, dt) {
+      s.t += dt;
+      ctx.clearRect(0, 0, W, H);
+      for (const m of s.motes) {
+        m.x += m.vx * dt; m.y += m.vy * dt; if (m.y < -5) { m.y = H + 5; m.x = rand(0, W); }
+        ctx.fillStyle = `rgba(255,220,240,${m.a * .7 * (0.5 + 0.5 * Math.sin(s.t * 1.3 + m.p))})`;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+      }
+      // a shooting star now and then
+      if (s.t > s.next) { s.stars.push({ x: rand(W * .1, W * .9), y: rand(0, H * .35), vx: rand(-700, -400), vy: rand(150, 260), life: 1 }); s.next = s.t + rand(5, 12); }
+      for (let i = s.stars.length - 1; i >= 0; i--) {
+        const st = s.stars[i]; st.x += st.vx * dt; st.y += st.vy * dt; st.life -= dt * 1.2;
+        if (st.life <= 0) { s.stars.splice(i, 1); continue; }
+        const g = ctx.createLinearGradient(st.x, st.y, st.x - st.vx * .12, st.y - st.vy * .12);
+        g.addColorStop(0, `rgba(255,255,255,${st.life})`); g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(st.x - st.vx * .12, st.y - st.vy * .12); ctx.stroke();
+      }
+      vignette("20,4,24", .5);
     },
   };
 
-  const scenes = { rain: rainPic, cafe: cafePic, forest: forestPic, calm };
+  const scenes = { rain: rainPic, cafe: cafePic, nature: naturePic, sunset: sunsetPic, calm };
 
   function loop(t) {
     const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
@@ -218,13 +295,13 @@
       every(3500, 9000, () => { const f = rand(2200, 3600); blip(f, .5, .025); blip(f * 2.7, .3, .01); }); // cups and spoons
       every(9000, 20000, () => blip(rand(180, 260), 1.6, .02, "triangle"));                                // a soft low note
     },
-    forest() {
-      noise("white", [["highpass", 700], ["lowpass", 5000]], .1);
-      noise("brown", [["lowpass", 500]], .3);
-      dripBuf = noiseBuffer("white");
-      every(40, 160, () => drip(rand(.015, .06)));
-      every(6000, 15000, () => { const f = rand(2600, 3400); blip(f, .12, .02); setTimeout(() => blip(f * 1.12, .14, .018), 140); }); // a distant bird
+    nature() {
+      const wind = noise("white", [["bandpass", 500, .4], ["lowpass", 1800]], .05);
+      every(2500, 6000, () => wind.gain.linearRampToValueAtTime(rand(.02, .08), ac.currentTime + 2.5));
+      every(2500, 7000, () => { const f = rand(2400, 3600); blip(f, .1, .02); timers.push(setTimeout(() => blip(f * 1.15, .12, .016), 130)); }); // birds
+      every(700, 1400, () => blip(rand(4200, 4600), .05, .006)); // crickets
     },
+    sunset() { sounds.calm(); },
     calm() {
       const pad = ac.createGain(); pad.gain.value = 0; pad.connect(master); nodes.push(pad);
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900; lp.connect(pad);
@@ -260,8 +337,9 @@
     get volume() { return volume; },
     set(m) {
       if (!scenes[m]) m = "calm";
+      const same = m === mood && layer.children.length;
       mood = m; document.documentElement.dataset.mood = m;
-      showPicture(m);
+      if (!same) showPicture(m);
       try { localStorage.setItem("annur-mood", m); } catch {}
       state = scenes[m].init();
       if (reduceMotion) scenes[m].frame(state, 0); else start();
@@ -278,6 +356,7 @@
 
   let saved = null;
   try { saved = localStorage.getItem("annur-mood"); ambientOn = localStorage.getItem("annur-ambient") === "1"; volume = +(localStorage.getItem("annur-volume") ?? .6); } catch {}
+  if (saved === "forest") saved = "rain"; // Forest was folded into Rain
   mood = scenes[saved] ? saved : "calm";
   document.documentElement.dataset.mood = mood;
   showPicture(mood);

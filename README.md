@@ -23,15 +23,16 @@ Use full TikTok links (`tiktok.com/@user/video/123...`). Short `vm.tiktok.com` l
 so they show an "Open video" button instead.
 
 ## Moods
-On their first visit, viewers pick a mood. Each one shows behind the feed with gentle motion on top:
-- **Rain:** a looping video of a bird on a ledge in the rain, with extra rain streaks.
-- **Café:** an autumn café with dust drifting in the sunlight and falling leaves.
-- **Forest:** trees by a lake in the rain, with raindrops rippling on the water.
+On their first visit, viewers pick a mood. Each picture mood cross-fades through a set of similar backgrounds
+every 30 seconds, with a slow zoom and gentle motion drawn on top:
+- **Rain:** the bird-in-the-rain loop, a rainy forest, rainy city nights, with rain streaks and puddle ripples.
+- **Café:** cozy rooms and warm light, with dust drifting in the sunbeams (and falling leaves on the autumn café).
+- **Nature:** lakes, forests and a campsite, with fireflies.
+- **Sunset:** pink and purple skies, with shooting stars.
 - **Calm:** slowly drifting aurora colours, drawn entirely in code.
 
-Pictures are in `backgrounds/`. To swap one, replace the file with the same name. Motion and the optional
-ambient sound (rain, café murmur, forest rain with birds, or a soft pad) are in `theme.js`. Sound is
-generated in the browser, so there are no audio files.
+Pictures are in `backgrounds/` and the sets are listed at the top of `theme.js` (`SETS`): add a file there
+and its name to a set to include it. Ambient sound for each mood is generated in the browser.
 
 ## The For You algorithm
 Each viewer gets their own learning agent, saved in their browser.
