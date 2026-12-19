@@ -22,14 +22,15 @@ The `admin.html` page helps format lines and links straight to the editor.
 Use full TikTok links (`tiktok.com/@user/video/123...`). Short `vm.tiktok.com` links can't play inside the feed,
 so they show an "Open video" button instead.
 
-## Moods
-On their first visit, viewers pick a mood. Each picture mood cross-fades through a set of similar backgrounds
-every 2.5 minutes, with a slow zoom and gentle motion drawn on top:
+## Backgrounds
+Backgrounds change on their own: a new picture every minute, with related pictures in a row (all the rain
+ones, then the café ones, and so on), and gentle motion drawn on top. The colours and optional ambient
+sound follow the current set. Each visit starts on a random set.
+
 - **Rain:** the bird-in-the-rain loop, a rainy forest, rainy city nights, with rain streaks and puddle ripples.
 - **Café:** cozy rooms and warm light, with dust drifting in the sunbeams (and falling leaves on the autumn café).
 - **Nature:** lakes, forests and a campsite, with fireflies.
 - **Sunset:** pink and purple skies, with shooting stars.
-- **Calm:** slowly drifting aurora colours, drawn entirely in code.
 
 Pictures are in `backgrounds/` and the sets are listed at the top of `theme.js` (`SETS`): add a file there
 and its name to a set to include it. Ambient sound for each mood is generated in the browser.

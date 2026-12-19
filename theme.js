@@ -66,12 +66,12 @@
   const layer = document.getElementById("bgimg");
   // Each picture mood rotates through a set of similar backgrounds, cross-fading every 2.5 minutes.
   const SETS = {
-    rain: [{ video: "rain" }, { src: "forest.webp" }, { src: "rain-city.webp" }, { src: "rain-window.webp" }, { src: "rain-lake.webp" }],
+    rain: [{ video: "rain", plain: true }, { src: "forest.webp", plain: true }, { src: "rain-city.webp" }, { src: "rain-window.webp" }, { src: "rain-lake.webp" }],
     cafe: [{ src: "cafe.webp", leaves: true }, { src: "cafe-cabin.webp" }, { src: "cafe-room.webp" }, { src: "cafe-balcony.webp" }, { src: "cafe-curtains.webp" }],
     nature: [{ src: "nature-lake.webp" }, { src: "nature-autumn.webp", leaves: true }, { src: "nature-camp.webp" }],
     sunset: [{ src: "sunset-dusk.webp" }, { src: "sunset-road.webp" }, { src: "sunset-city.webp" }, { src: "sunset-clouds.webp" }, { src: "sunset-pink.webp" }, { src: "sunset-red.webp" }, { src: "sunset-gate.webp" }],
   };
-  const SWITCH_MS = 150000; // 2.5 minutes
+  const SWITCH_MS = 60000; // one minute per picture
   let picTimer = 0, picIndex = 0, curPic = {}, picToken = 0;
   function picEl(p) {
     const el = p.video
@@ -94,21 +94,30 @@
     };
     if (el.tagName === "IMG") { el.onload = ready; el.onerror = ready; } else ready();
   }
+  // One long playlist: every picture of a set, then the next set, so related
+  // backgrounds follow each other. The mood (motion, colours, sound) follows the picture.
+  const PLAYLIST = Object.entries(SETS).flatMap(([m, list]) => list.map(p => ({ ...p, mood: m })));
   function showPicture(m) {
+    // jump to the first picture of mood m
     clearInterval(picTimer);
-    const set = SETS[m];
-    if (!set) { layer.innerHTML = ""; curPic = {}; return; }
-    layer.innerHTML = "";
-    picIndex = 0;
-    showPic(set[0]);
-    // preload the rest so switching is seamless
-    set.slice(1).forEach(p => { if (p.src) new Image().src = "backgrounds/" + p.src; });
-    if (!reduceMotion && set.length > 1) picTimer = setInterval(() => {
+    picIndex = Math.max(0, PLAYLIST.findIndex(p => p.mood === m));
+    showPic(PLAYLIST[picIndex]);
+    PLAYLIST.forEach(p => { if (p.src) new Image().src = "backgrounds/" + p.src; });
+    if (!reduceMotion) picTimer = setInterval(() => {
       if (document.hidden) return;
-      picIndex = (picIndex + 1) % set.length;
-      showPic(set[picIndex]);
+      picIndex = (picIndex + 1) % PLAYLIST.length;
+      const next = PLAYLIST[picIndex];
+      if (next.mood !== mood) switchMood(next.mood);
+      showPic(next);
     }, SWITCH_MS);
   }
+  function switchMood(m) {
+    mood = m; document.documentElement.dataset.mood = m;
+    state = scenes[m].init();
+    if (ambientOn) startSound();
+    window.dispatchEvent(new CustomEvent("moodchange", { detail: m }));
+  }
+
   function vignette(color, strength) {
     const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75);
     g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(${color},${strength})`);
@@ -143,7 +152,7 @@
     frame(s, dt) {
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = "rgba(4,10,20,.22)"; ctx.fillRect(0, 0, W, H); // a touch darker so the feed stands out
-      streaks(s, dt, curPic.video ? .3 : .45, H * .86);
+      if (!curPic.plain) streaks(s, dt, .4, H * .86); // the GIF and the forest picture already have rain
       vignette("2,6,14", .65);
     },
   };
@@ -356,11 +365,12 @@
 
   let saved = null;
   try { saved = localStorage.getItem("annur-mood"); ambientOn = localStorage.getItem("annur-ambient") === "1"; volume = +(localStorage.getItem("annur-volume") ?? .6); } catch {}
-  if (saved === "forest") saved = "rain"; // Forest was folded into Rain
-  mood = scenes[saved] ? saved : "calm";
+  // start on a random set each visit
+  const sets = Object.keys(SETS);
+  mood = sets[Math.floor(Math.random() * sets.length)];
   document.documentElement.dataset.mood = mood;
-  showPicture(mood);
   resize();
+  showPicture(mood);
   if (reduceMotion) scenes[mood].frame(state, 0); else start();
-  window.Mood.firstVisit = !saved;
+  window.Mood.firstVisit = false;
 })();

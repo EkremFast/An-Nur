@@ -30,9 +30,8 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
   #bgimg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
-  #bgimg .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transform: scale(1.04); transition: opacity 2s ease; animation: drift-zoom 75s ease-in-out infinite alternate; }
+  #bgimg .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 2s ease; }
   #bgimg .pic.on { opacity: 1; }
-  @keyframes drift-zoom { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
   [data-mood="rain"] #bgimg video { filter: saturate(1.1) brightness(.85); }
   #bg { position: fixed; inset: 0; z-index: 0; display: block; }
 
@@ -49,6 +48,8 @@
   .poster::after { content: ""; position: absolute; inset: 0; backdrop-filter: blur(18px) brightness(.6); }
   .spinner { position: relative; z-index: 1; width: 34px; height: 34px; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .slide[data-ready] .spinner { display: none; }
+  .frame iframe.player { pointer-events: auto; }
   .badge { position: absolute; left: 14px; top: 70px; z-index: 4; font-size: 12px; font-weight: 600; letter-spacing: .2px; padding: 5px 11px; border-radius: 999px; background: rgba(0,0,0,.45); border: 1px solid var(--line); backdrop-filter: blur(10px); pointer-events: none; display: flex; align-items: center; gap: 6px; }
   .badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
   .repeat { position: absolute; left: 14px; top: 102px; z-index: 4; font-size: 12px; padding: 5px 11px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; pointer-events: none; }
@@ -106,46 +107,6 @@
   .btn:disabled { opacity: .5; }
   .cmuted { color: var(--mute); font-size: 14px; padding: 24px 0; text-align: center; }
 
-  /* mood picker */
-  #picker { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(4,6,14,.55); backdrop-filter: blur(6px); overflow-y: auto; }
-  #picker.open { display: flex; }
-  .pick { width: 100%; max-width: 860px; text-align: center; }
-  .pick h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(38px, 6vw, 60px); line-height: 1.02; }
-  .pick h2 em { color: var(--accent); }
-  .pick > p { color: var(--mute); margin: 10px auto 24px; max-width: 440px; }
-  .pick { max-width: 980px; }
-  .pick { max-width: 1120px; }
-  .moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-  @media (max-width: 820px) { .moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .mood { position: relative; height: 210px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); cursor: pointer; text-align: left; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; background: #111; transition: transform .2s, border-color .2s, box-shadow .2s; }
-  @media (max-width: 820px) { .mood { height: 140px; } }
-  .mood .art::before, .mood .art::after { content: none; }
-  .m-rain .art, .m-nature .art, .m-sunset .art { background-size: cover !important; background-position: center !important; }
-  .mood::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(0,0,0,.65)); z-index: 0; }
-  .mood { isolation: isolate; } .mood strong, .mood span { z-index: 1; } .mood .art { z-index: -1; }
-  .mood:hover { transform: translateY(-3px); }
-  .mood[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 20px 50px rgba(0,0,0,.4); }
-  .mood strong { position: relative; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 30px; line-height: 1; }
-  .mood span { position: relative; font-size: 13px; opacity: .8; margin-top: 4px; }
-  .mood .art { position: absolute; inset: 0; }
-  .m-rain .art { background: url(backgrounds/rain.jpg); }
-  .m-nature .art { background: url(backgrounds/nature-lake.webp); }
-  .m-sunset .art { background: url(backgrounds/sunset-road.webp); }
-  .m-rain .art::before { content: ""; position: absolute; inset: -40px 0 0; background: repeating-linear-gradient(100deg, transparent 0 14px, rgba(170,205,240,.35) 14px 15px, transparent 15px 31px); background-size: 100% 60px; animation: fall .5s linear infinite; mask: linear-gradient(transparent, #000 30%, #000 75%, transparent); }
-  .m-rain .art::after { content: ""; position: absolute; left: 25%; bottom: 18px; width: 60px; height: 14px; border: 1px solid rgba(180,210,240,.5); border-radius: 50%; animation: ripple 1.4s ease-out infinite; }
-  @keyframes fall { to { background-position: 0 60px; } }
-  @keyframes ripple { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
-  .m-cafe .art { background: url(backgrounds/cafe.webp) 75% 70% / cover !important; }
-  .m-calm .art { background: radial-gradient(60% 60% at 20% 30%, rgba(56,189,248,.55), transparent 70%), radial-gradient(60% 60% at 80% 40%, rgba(232,121,249,.45), transparent 70%), radial-gradient(70% 60% at 50% 100%, rgba(129,140,248,.6), transparent 70%), #070a17; background-size: 160% 160%; animation: drift 9s ease-in-out infinite alternate; }
-  @keyframes drift { to { background-position: 100% 60%; } }
-  .opts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 22px; margin: 22px 0 18px; }
-  .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; }
-  .switch input { appearance: none; width: 44px; height: 26px; border-radius: 999px; background: rgba(255,255,255,.18); position: relative; cursor: pointer; transition: background .2s; }
-  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
-  .switch input:checked { background: var(--accent); } .switch input:checked::after { transform: translateX(18px); }
-  .vol { display: flex; align-items: center; gap: 8px; color: var(--mute); }
-  .vol input { accent-color: var(--accent); width: 140px; }
-  .enter { min-width: 200px; font-size: 16px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -171,7 +132,6 @@
   <div class="logo" id="title">An-<em>Nur</em></div>
   <div class="tools">
     <button id="brainBtn" class="chip" title="Your For You algorithm" hidden>0</button><!-- points are hidden from viewers; remove "hidden" to show them -->
-    <button id="moodBtn" class="chip" title="Change mood"><svg class="i"><use href="#i-mood"/></svg><span class="lbl" id="moodName">Calm</span></button>
     <button id="ambBtn" class="chip" title="Ambient sound"><svg class="i"><use href="#i-waves"/></svg></button>
     <button id="soundBtn" class="chip" title="Video sound"><svg class="i"><use href="#i-mute"/></svg><span class="lbl">Sound off</span></button>
   </div>
@@ -188,25 +148,6 @@
     <div class="row"><input id="cText" class="field" maxlength="300" placeholder="Add a comment" autocomplete="off"><button id="cSend" class="btn">Post</button></div>
   </form>
 </div></div>
-
-<div id="picker" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
-  <div class="pick">
-    <h2 id="pickTitle">Choose your <em>mood</em></h2>
-    <p>Set the scene around your feed. You can change it any time from the top of the screen.</p>
-    <div class="moods">
-      <button class="mood m-rain" data-mood="rain" aria-pressed="false"><div class="art"></div><strong>Rain</strong><span>Rainy windows and city nights</span></button>
-      <button class="mood m-cafe" data-mood="cafe" aria-pressed="false"><div class="art"></div><strong>Café</strong><span>Cozy rooms and warm light</span></button>
-      <button class="mood m-nature" data-mood="nature" aria-pressed="false"><div class="art"></div><strong>Nature</strong><span>Lakes, forests and fireflies</span></button>
-      <button class="mood m-sunset" data-mood="sunset" aria-pressed="false"><div class="art"></div><strong>Sunset</strong><span>Pink skies and shooting stars</span></button>
-      <button class="mood m-calm" data-mood="calm" aria-pressed="false"><div class="art"></div><strong>Calm</strong><span>Slow drifting colour</span></button>
-    </div>
-    <div class="opts">
-      <label class="switch"><input type="checkbox" id="ambToggle"> Ambient sound</label>
-      <label class="vol">Volume <input type="range" id="ambVol" min="0" max="1" step="0.05" value="0.6"></label>
-    </div>
-    <button class="btn enter" id="enterBtn">Start watching</button>
-  </div>
-</div>
 
 <div id="brain" class="sheet-bg"><div class="sheet" id="brainSheet" style="padding:20px;max-height:75dvh;overflow-y:auto"></div></div>
 <script src="theme.js"></script>
@@ -269,12 +210,17 @@ function appendSlide(it, note) {
 // Only YouTube and plain video files can be loaded ahead of time without playing.
 const canPreload = it => it.platform === "youtube" || it.platform === "video";
 
-// Send a command to a YouTube player (needs enablejsapi=1)
-function yt(el, func, args = []) {
-  try {
-    el.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*");
-    el.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*");
-  } catch {}
+// YouTube videos use YouTube's official player API so they start, pause and
+// unmute reliably (autoplay starts muted, as browsers require).
+const ytApi = new Promise(resolve => {
+  window.onYouTubeIframeAPIReady = resolve;
+  const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; t.async = true;
+  document.head.appendChild(t);
+});
+function ytApply(slide, play) {
+  const p = slide._yt; if (!p?.playVideo) return;
+  if (sound) p.unMute(); else p.mute();
+  if (play) p.playVideo(); else p.pauseVideo();
 }
 
 function mount(i, play = true) {
@@ -282,6 +228,36 @@ function mount(i, play = true) {
   if (!slide || slide.dataset.mounted) return;
   const it = queue[i];
   let el;
+  if (it.platform === "youtube") {
+    el = document.createElement("div");
+    el.className = "player";
+    slide.querySelector(".poster").after(el);
+    slide.dataset.mounted = play ? "playing" : "preloaded";
+    ytApi.then(() => {
+      if (!el.isConnected) return; // scrolled away before the API loaded
+      slide._yt = new YT.Player(el, {
+        videoId: it.embedId, width: "100%", height: "100%",
+        playerVars: { autoplay: play ? 1 : 0, mute: 1, controls: 0, playsinline: 1, loop: 1, playlist: it.embedId, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, disablekb: 1 },
+        events: {
+          onReady: () => {
+            ytApply(slide, +slide.dataset.i === current);
+            // show the player even if the browser held autoplay back
+            setTimeout(() => { slide._yt?.getIframe?.()?.classList.add("ready"); slide.dataset.ready = "1"; }, 1200);
+          },
+          onStateChange: e => {
+            if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED) {
+              const f = slide._yt.getIframe(); f.classList.add("player", "ready"); slide.dataset.ready = "1";
+            }
+            // keep the visible one playing; YouTube sometimes stops at the end instead of looping
+            if (e.data === YT.PlayerState.ENDED && +slide.dataset.i === current) slide._yt.playVideo();
+          },
+        },
+      });
+      // the API swaps the div for an iframe: give it our class and allow autoplay
+      const f = slide._yt.getIframe(); f.classList.add("player"); f.allow = "autoplay; encrypted-media; picture-in-picture";
+    });
+    return;
+  }
   if (it.platform === "link") {
     el = document.createElement("div");
     el.style.cssText = "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#111;padding:24px;text-align:center";
@@ -290,19 +266,17 @@ function mount(i, play = true) {
     el = document.createElement("video");
     Object.assign(el, { src: it.embedId, autoplay: play, loop: true, playsInline: true, muted: !sound, preload: "auto" });
     el.addEventListener("click", () => el.paused ? el.play() : el.pause());
-    el.addEventListener("loadeddata", () => el.classList.add("ready"));
+    el.addEventListener("loadeddata", () => { el.classList.add("ready"); slide.dataset.ready = "1"; });
   } else {
     el = document.createElement("iframe");
     el.src = embedUrl(it, play);
     el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write";
     el.allowFullscreen = true;
     el.referrerPolicy = "strict-origin-when-cross-origin";
-    el.addEventListener("load", () => {
-      el.classList.add("ready");
-      if (+slide.dataset.i === current && it.platform === "youtube") { yt(el, sound ? "unMute" : "mute"); yt(el, "playVideo"); }
-    });
+    el.addEventListener("load", () => { el.classList.add("ready"); slide.dataset.ready = "1"; });
   }
-  el.className = "player";
+  el.className = el.className || "player";
+  if (!el.classList.contains("player")) el.classList.add("player");
   // The player goes on top of the loading picture, and fades in once it has loaded.
   slide.querySelector(".poster").after(el);
   slide.dataset.mounted = play ? "playing" : "preloaded";
@@ -310,27 +284,25 @@ function mount(i, play = true) {
 function unmount(i) {
   const slide = feed.children[i];
   if (!slide?.dataset.mounted) return;
-  slide.querySelector(".player")?.remove();
-  delete slide.dataset.mounted;
+  try { slide._yt?.destroy(); } catch {}
+  slide._yt = null;
+  slide.querySelectorAll(".player").forEach(e => e.remove());
+  delete slide.dataset.mounted; delete slide.dataset.ready;
 }
 function startPlaying(i) {
-  const slide = feed.children[i], el = slide?.querySelector(".player");
-  if (!el) return mount(i, true);
+  const slide = feed.children[i];
+  if (!slide?.dataset.mounted) return mount(i, true);
   slide.dataset.mounted = "playing";
-  if (el.tagName === "VIDEO") { el.muted = !sound; el.play().catch(() => {}); return; }
-  if (queue[i].platform === "youtube") {
-    // retry a few times in case the player is still starting up
-    [0, 250, 800, 1600].forEach(t => setTimeout(() => {
-      if (current !== i) return;
-      yt(el, sound ? "unMute" : "mute"); yt(el, "playVideo");
-    }, t));
-  }
+  if (queue[i].platform === "youtube") return ytApply(slide, true); // if not ready yet, onReady starts it
+  const el = slide.querySelector(".player");
+  if (el?.tagName === "VIDEO") { el.muted = !sound; el.play().catch(() => {}); }
 }
 function stopPlaying(i) {
-  const slide = feed.children[i], el = slide?.querySelector(".player");
-  if (!el) return;
-  if (el.tagName === "VIDEO") { el.pause(); slide.dataset.mounted = "preloaded"; return; }
-  if (queue[i].platform === "youtube") { yt(el, "pauseVideo"); slide.dataset.mounted = "preloaded"; return; }
+  const slide = feed.children[i];
+  if (!slide?.dataset.mounted) return;
+  if (queue[i].platform === "youtube") { ytApply(slide, false); slide.dataset.mounted = "preloaded"; return; }
+  const el = slide.querySelector(".player");
+  if (el?.tagName === "VIDEO") { el.pause(); slide.dataset.mounted = "preloaded"; return; }
   unmount(i); // other platforms can't be paused from outside, so remove them
 }
 
@@ -540,37 +512,24 @@ soundBtn.onclick = () => {
   sound = !sound;
   soundBtn.innerHTML = `<svg class="i"><use href="#i-${sound ? "vol" : "mute"}"/></svg><span class="lbl">${sound ? "Sound on" : "Sound off"}</span>`;
   soundBtn.classList.toggle("on", sound);
-  const el = feed.children[current]?.querySelector(".player");
-  if (el && queue[current].platform === "youtube") { yt(el, sound ? "unMute" : "mute"); yt(el, "playVideo"); }
+  const slide = feed.children[current], el = slide?.querySelector(".player");
+  if (queue[current]?.platform === "youtube") ytApply(slide, true);
   else if (el?.tagName === "VIDEO") el.muted = !sound;
   else { unmount(current); mount(current); }
 };
 
 /* ================================================================
-   Mood picker
+   Backgrounds change on their own (see theme.js). Only ambient sound is a choice.
    ================================================================ */
-const MOOD_NAMES = { rain: "Rain", cafe: "Café", nature: "Nature", sunset: "Sunset", calm: "Calm" };
-const picker = document.getElementById("picker");
-let chosen = Mood.current;
 function paintMood() {
-  document.querySelectorAll(".mood").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mood === chosen)));
-  document.getElementById("moodName").textContent = MOOD_NAMES[Mood.current];
   document.getElementById("ambBtn").classList.toggle("on", Mood.ambient);
-  document.getElementById("ambToggle").checked = Mood.ambient;
-  document.getElementById("ambVol").value = Mood.volume;
-  document.querySelector('meta[name="theme-color"]').content = { rain: "#0c1410", cafe: "#2a1a0e", nature: "#0b1d14", sunset: "#2a0c2a", calm: "#070a17" }[Mood.current];
+  document.querySelector('meta[name="theme-color"]').content = { rain: "#0c1410", cafe: "#2a1a0e", nature: "#0b1d14", sunset: "#2a0c2a", calm: "#070a17" }[Mood.current] || "#070a17";
 }
-function openPicker() { chosen = Mood.current; paintMood(); picker.classList.add("open"); }
-document.querySelectorAll(".mood").forEach(b => b.onclick = () => { chosen = b.dataset.mood; Mood.set(chosen); paintMood(); });
-document.getElementById("ambToggle").onchange = e => { Mood.setAmbient(e.target.checked); paintMood(); };
-document.getElementById("ambVol").oninput = e => Mood.setVolume(+e.target.value);
-document.getElementById("enterBtn").onclick = () => { Mood.set(chosen); picker.classList.remove("open"); paintMood(); };
-document.getElementById("moodBtn").onclick = openPicker;
+addEventListener("moodchange", paintMood);
 document.getElementById("ambBtn").onclick = () => { Mood.setAmbient(!Mood.ambient); paintMood(); toast(Mood.ambient ? "Ambient sound on" : "Ambient sound off"); };
 // Browsers only allow sound after a tap, so a returning visitor's ambient sound starts on their first tap.
 addEventListener("pointerdown", () => { if (Mood.ambient) Mood.setAmbient(true); }, { once: true });
 paintMood();
-if (Mood.firstVisit) openPicker();
 document.getElementById("up").onclick = () => go(-1);
 document.getElementById("down").onclick = () => go(1);
 document.addEventListener("keydown", e => {
