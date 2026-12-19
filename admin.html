@@ -349,7 +349,7 @@ if (!cfg || !cfg.projectId) {
     $("marks").addEventListener("click", e => {
       const id = e.target.closest(".item")?.dataset.id; if (!id) return;
       if (e.target.closest(".unblock")) db.collection("marks").doc(id).set({ blocked: false }, { merge: true }).catch(() => {});
-      if (e.target.closest(".unai")) db.collection("marks").doc(id).set({ ai: false }, { merge: true }).catch(() => {});
+      if (e.target.closest(".unai")) db.collection("marks").doc(id).set({ ai: false, aiChecked: true }, { merge: true }).catch(() => {});
     });
 
     function renderList(snap) {
@@ -377,7 +377,7 @@ if (!cfg || !cfg.projectId) {
       if (!links.length) return;
       $("addBtn").disabled = true;
       const caption = $("caption").value.trim().slice(0, 300), tags = parseTags($("tags").value), ai = $("isAi").checked;
-      let added = 0; const errors = [];
+      let added = 0, detected = 0; const errors = [];
       for (const link of links) {
         try {
           const v = parseLink(link);
@@ -385,12 +385,16 @@ if (!cfg || !cfg.projectId) {
           const id = idFor(v);
           const ref = db.collection("feed").doc(id);
           if ((await ref.get()).exists) throw new Error("already in the feed");
-          await ref.set({ url: v.url, caption, tags, ai, addedBy: auth.currentUser.email, at: now() });
+          let isAi = ai;
+          if (!isAi && v.platform === "youtube") {
+            try { const o = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(v.url)}`).then(r => r.ok ? r.json() : null); if (o && looksAi(o.title, caption)) { isAi = true; detected++; } } catch {}
+          } else if (!isAi && looksAi(caption)) { isAi = true; detected++; }
+          await ref.set({ url: v.url, caption, tags, ai: isAi, addedBy: auth.currentUser.email, at: now() });
           added++;
         } catch (e) { errors.push(`${link}: ${/permission/i.test(e.message) ? "your account isn't allowed to add videos" : e.message}`); }
       }
       $("addMsg").className = "msg " + (errors.length ? "err" : "ok");
-      $("addMsg").textContent = (added ? `Added ${added} video${added > 1 ? "s" : ""}. Everyone can see ${added > 1 ? "them" : "it"} now.` : "") + (errors.length ? (added ? "\n" : "") + "Not added:\n" + errors.join("\n") : "");
+      $("addMsg").textContent = (added ? `Added ${added} video${added > 1 ? "s" : ""}. Everyone can see ${added > 1 ? "them" : "it"} now.${detected ? ` ${detected} looked AI-made, so ${detected > 1 ? "they're" : "it's"} marked as AI.` : ""}` : "") + (errors.length ? (added ? "\n" : "") + "Not added:\n" + errors.join("\n") : "");
       $("links").value = errors.map(e => e.split(": ")[0]).join("\n");
       if (!errors.length) { $("caption").value = ""; $("tags").value = ""; $("isAi").checked = false; }
       $("addBtn").disabled = false;

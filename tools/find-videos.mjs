@@ -5,16 +5,18 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const ctx = { URL }; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync("links.js", "utf8") + ";this.parseLinks=parseLinks;this.idFor=idFor;", ctx);
-const { parseLinks, idFor } = ctx;
+vm.runInContext(fs.readFileSync("links.js", "utf8") + ";this.parseLinks=parseLinks;this.idFor=idFor;this.looksAi=looksAi;", ctx);
+const { parseLinks, idFor, looksAi } = ctx;
 
-const MAX_PER_SOURCE = 8, MAX_CHANNELS = 25, KEEP_DAYS = 60, MAX_ITEMS = 600;
+const MAX_PER_SOURCE = 6, MAX_CHANNELS = 25, KEEP_DAYS = 60, MAX_ITEMS = 600;
 const HEADERS = { "Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36" };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const config = fs.existsSync("finder.txt") ? fs.readFileSync("finder.txt", "utf8") : "";
-const searches = [], channels = new Set();
+const searches = [], channels = new Set(), aiChannels = new Set();
 for (const line of config.split(/\r?\n/)) {
+  const ai = line.trim().match(/^ai channel\s*:\s*(.+)$/i);
+  if (ai) { aiChannels.add(ai[1].trim().replace(/^https?:\/\/(www\.)?(youtube|instagram)\.com\//, "").replace(/^@/, "").toLowerCase()); continue; }
   const m = line.trim().match(/^(search|channel)\s*:\s*(.+)$/i);
   if (!m) continue;
   if (m[1].toLowerCase() === "search") searches.push(m[2].trim());
@@ -107,6 +109,45 @@ for (const x of items.filter(x => !x.channel).slice(0, 150)) {
   try { const o = await oembed(x.url); if (o) { x.channel = o.author_name || ""; if (!x.title) x.title = o.title || ""; } } catch {}
   await sleep(120);
 }
+
+// ---------- AI detection ----------
+// Checks titles (and Instagram captions) for signs of AI, plus channels listed as "ai channel:" in finder.txt.
+// Results go to ai.json, which the site uses for the "Hide AI videos" setting.
+let aiData = { checked: {} };
+try { aiData = JSON.parse(fs.readFileSync("ai.json", "utf8")); } catch {}
+const isAiChannel = (...names) => names.filter(Boolean).some(n => aiChannels.has(String(n).replace(/^@/, "").toLowerCase()));
+async function checkVideo(v) {
+  if (v.platform === "youtube") {
+    const o = await oembed(`https://www.youtube.com/shorts/${v.embedId}`).catch(() => null);
+    if (!o) return null;
+    const handle = decodeURIComponent((o.author_url || "").match(/youtube\.com\/@([^/?#]+)/)?.[1] || "");
+    const why = isAiChannel(handle, o.author_name) ? "AI channel" : looksAi(o.title);
+    return { ai: !!why, why, title: (o.title || "").slice(0, 200), channel: o.author_name || "" };
+  }
+  if (v.platform === "instagram") {
+    try {
+      const html = await page(`https://www.instagram.com/${v.kind || "reel"}/${v.embedId}/embed/captioned/`);
+      const user = (html.match(/class="UsernameText"[^>]*>([^<]+)</) || [])[1] || "";
+      const cap = ((html.match(/class="Caption"[^>]*>([\s\S]*?)<div class="CaptionComments/) || [])[1] || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 600);
+      if (!user && !cap) return null;
+      const why = isAiChannel(user) ? "AI account" : looksAi(cap);
+      return { ai: !!why, why, title: cap.slice(0, 200), channel: user };
+    } catch { return null; }
+  }
+  return null;
+}
+const toCheck = [...library, ...items.map(x => ({ ...parseLinks(x.url)[0], id: x.id }))].filter(v => v && v.platform && !aiData.checked[v.id]);
+let aiFound = 0;
+for (const v of toCheck.slice(0, 400)) {
+  const r = await checkVideo(v);
+  if (r) { aiData.checked[v.id] = r; if (r.ai) aiFound++; }
+  await sleep(v.platform === "instagram" ? 1500 : 120);
+}
+// Channels on the AI list count even for videos checked before the channel was added.
+for (const r of Object.values(aiData.checked)) if (!r.ai && isAiChannel(r.channel)) { r.ai = true; r.why = "AI channel"; }
+fs.writeFileSync("ai.json", JSON.stringify(aiData, null, 1) + "\n");
+for (const x of items) { const r = aiData.checked[x.id]; x.ai = !!(r && r.ai); if (r && !x.channel) x.channel = r.channel; }
+console.log(`AI check: ${toCheck.length} checked, ${aiFound} look AI-made.`);
 
 items.sort((a, b) => Date.parse(b.found) - Date.parse(a.found));
 fs.writeFileSync("candidates.json", JSON.stringify({ updated: new Date().toISOString(), items: items.slice(0, MAX_ITEMS) }, null, 1) + "\n");

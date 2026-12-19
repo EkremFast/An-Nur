@@ -1,10 +1,14 @@
 # Finds new YouTube Shorts once a day and lists them on review.html for the admin.
+# Also checks every video for signs of AI (ai.json), for the "Hide AI videos" setting.
 # Run it any time: Actions tab -> Find videos -> Run workflow.
 name: Find videos
 on:
   schedule:
     - cron: "0 13 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [links.txt, finder.txt]
 permissions:
   contents: write
 concurrency: find-videos
@@ -19,9 +23,9 @@ jobs:
       - run: node tools/find-videos.mjs
       - name: Save what it found
         run: |
-          if git diff --quiet candidates.json 2>/dev/null && [ -z "$(git status --porcelain candidates.json)" ]; then exit 0; fi
+          if [ -z "$(git status --porcelain candidates.json ai.json)" ]; then exit 0; fi
           git config user.name "video-finder"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add candidates.json
+          git add candidates.json ai.json
           git commit -m "Found new videos to review"
           git push

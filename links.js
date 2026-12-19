@@ -81,5 +81,21 @@ const checkText = (() => {
   };
 })();
 
-// A video counts as AI-made if it has the "ai" tag in links.txt or the admin marked it.
-const isAiVideo = (v, marks) => (v.tags || []).includes("ai") || !!(marks && marks[v.id] && marks[v.id].ai);
+// Words in a title or caption that give away an AI-made video.
+const AI_WORDS = /(^|[^a-z0-9])(ai|a\.i\.)([^a-z0-9]|$)|#ai[a-z]*|\bai[- ]?(generated|art|animation|animated|video|made|film)|made (with|by|using) ai|artificial intelligence|midjourney|stable ?diffusion|\bsora\b|\bveo ?\d|\bkling\b|runway ?(ml|gen)|pika ?labs|dall-?e|chatgpt|\bgrok imagine|synthetic|yapay zeka/i;
+function looksAi(...texts) {
+  const t = texts.filter(Boolean).join(" \n ");
+  const m = t.match(AI_WORDS);
+  return m ? `mentions "${m[0].trim()}"` : "";
+}
+
+// A video counts as AI-made if the admin marked it, it has the "ai" tag in links.txt,
+// or the finder detected it (ai.json). The admin's "Not an AI video" wins over the rest.
+const isAiVideo = (v, marks) => {
+  const m = marks && marks[v.id];
+  if (m && m.ai === false && m.aiChecked) return false;
+  if (m && m.ai) return true;
+  if ((v.tags || []).includes("ai")) return true;
+  const auto = typeof window !== "undefined" && window.AI_AUTO;
+  return !!(auto && auto[v.id] && auto[v.id].ai) && !(m && m.ai === false && m.aiChecked);
+};

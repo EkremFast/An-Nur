@@ -52,6 +52,8 @@
   #bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20; background: rgba(14,17,30,.95); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 10px 16px; display: flex; gap: 12px; align-items: center; font-size: 14px; }
   #toast { position: fixed; left: 50%; top: 80px; transform: translateX(-50%); background: rgba(14,17,30,.95); border: 1px solid var(--line); padding: 9px 16px; border-radius: 12px; font-size: 14px; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
+  .aiTog { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mute); background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+  .aiTag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; background: #f59e0b; color: #1f1300; border-radius: 99px; padding: 2px 8px; margin-bottom: 6px; }
   .keys { color: var(--mute); font-size: 12px; }
   @media (max-width: 699px) { .keys { display: none; } }
 </style>
@@ -65,6 +67,7 @@
 <header>
   <div class="logo">Review · <em>An-Nur</em></div>
   <div class="tabs"><button data-tab="new" class="on">New <span id="nNew">0</span></button><button data-tab="later">Saved <span id="nLater">0</span></button></div>
+  <label class="aiTog"><input type="checkbox" id="showAi"> Show likely AI</label>
   <div class="links"><span class="keys">A approve · S save · R reject</span><a href="admin.html">Admin page</a><a href="./">Feed</a></div>
 </header>
 <main id="feed"><div class="center"><p>Loading…</p></div></main>
@@ -85,13 +88,25 @@ function center(title, text, button) {
   feed.innerHTML = `<div class="center"><h2>${esc(title)}</h2><p>${text}</p>${button ? `<button class="btn" id="cBtn">${esc(button)}</button>` : ""}</div>`;
 }
 
+let showAi = localStorage.getItem("annur-review-ai") === "1";
+$("showAi").checked = showAi;
+$("showAi").addEventListener("change", e => { showAi = e.target.checked; localStorage.setItem("annur-review-ai", showAi ? "1" : "0"); render(); });
+const shown = c => showAi || !c.ai;
+// Mix sources so the feed isn't one channel or one search in a row; likely-AI videos go last.
+function mixed(arr) {
+  const groups = new Map();
+  for (const c of arr) { const k = c.channel || c.source; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  const lists = [...groups.values()], out = [];
+  for (let i = 0; out.length < arr.length; i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  return [...out.filter(c => !c.ai), ...out.filter(c => c.ai)];
+}
 function counts() {
-  const n = s => candidates.filter(c => (decisions[c.id]?.status || "new") === s).length;
+  const n = s => candidates.filter(c => shown(c) && (decisions[c.id]?.status || "new") === s).length;
   $("nNew").textContent = n("new"); $("nLater").textContent = n("later");
 }
 function render() {
   counts();
-  list = candidates.filter(c => (decisions[c.id]?.status || "new") === tab);
+  list = mixed(candidates.filter(c => shown(c) && (decisions[c.id]?.status || "new") === tab));
   current = -1;
   if (!list.length) {
     return center(tab === "new" ? "All caught up" : "Nothing saved",
@@ -101,7 +116,7 @@ function render() {
     const vid = (c.url.match(/shorts\/([\w-]+)/) || [])[1];
     return `<section class="slide" data-i="${i}">
       <div class="frame" style="background-image:url('https://i.ytimg.com/vi/${esc(vid)}/hqdefault.jpg')" data-vid="${esc(vid)}">
-        <div class="info"><b>${esc(c.title || "Untitled")}</b><small>${esc(c.channel || "")}${c.channel ? " · " : ""}found by ${esc(c.source)}</small></div>
+        <div class="info">${c.ai ? `<span class="aiTag">Likely AI</span>` : ""}<b>${esc(c.title || "Untitled")}</b><small>${esc(c.channel || "")}${c.channel ? " · " : ""}found by ${esc(c.source)}</small></div>
       </div>
       <div class="side">
         <button class="ok" title="Approve (A)"><svg class="i"><use href="#i-check"/></svg></button><span>Approve</span>
@@ -112,6 +127,14 @@ function render() {
   feed.scrollTop = 0;
   [...feed.children].forEach(el => io.observe(el));
 }
+// Full-volume sound. Browsers only allow it after the first tap, so until then videos play muted.
+let player = null, forcedMute = false;
+const ytApi = new Promise(r => { window.onYouTubeIframeAPIReady = r; const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(t); });
+const firstTouch = () => {
+  removeEventListener("pointerdown", firstTouch, true); removeEventListener("keydown", firstTouch, true);
+  if (forcedMute) { forcedMute = false; try { player?.unMute(); player?.setVolume(100); player?.playVideo(); } catch {} }
+};
+addEventListener("pointerdown", firstTouch, true); addEventListener("keydown", firstTouch, true);
 const io = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting || e.intersectionRatio < .6) return;
   const i = +e.target.dataset.i; if (i === current) return;
@@ -121,9 +144,22 @@ const io = new IntersectionObserver(es => es.forEach(e => {
     if (Math.abs(j - i) > 0 && ifr) ifr.remove();
     if (j === i && !ifr && !s.querySelector(".done")) {
       const el = document.createElement("iframe");
-      el.src = `https://www.youtube.com/embed/${f.dataset.vid}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${f.dataset.vid}&rel=0&modestbranding=1`;
+      el.src = `https://www.youtube.com/embed/${f.dataset.vid}?enablejsapi=1&autoplay=1&mute=${forcedMute ? 1 : 0}&playsinline=1&loop=1&playlist=${f.dataset.vid}&rel=0&modestbranding=1&origin=${encodeURIComponent(location.origin)}`;
       el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; el.allowFullscreen = true;
       f.prepend(el);
+      ytApi.then(() => {
+        if (!el.isConnected) return;
+        const p = new YT.Player(el, { events: { onReady: () => {
+          player = p;
+          if (!forcedMute) { p.unMute(); p.setVolume(100); }
+          p.playVideo();
+          setTimeout(() => {
+            if (player !== p || !el.isConnected) return;
+            const st = p.getPlayerState();
+            if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { forcedMute = true; p.mute(); p.playVideo(); toast("Tap anywhere for sound"); }
+          }, 900);
+        } } });
+      });
     }
   });
 }), { root: feed, threshold: [.6] });
@@ -137,7 +173,7 @@ async function decide(i, status) {
       const now = firebase.firestore.FieldValue.serverTimestamp(), by = auth.currentUser.email;
       if (status === "approved") {
         const v = parseLink(c.url);
-        await db.collection("feed").doc(idFor(v)).set({ url: v.url, caption: "", tags: [], ai: false, addedBy: by, at: now });
+        await db.collection("feed").doc(idFor(v)).set({ url: v.url, caption: "", tags: [], ai: !!c.ai, addedBy: by, at: now });
       }
       await db.collection("review").doc(c.id).set({ status, url: c.url, title: c.title || "", by, at: now });
     } else {
