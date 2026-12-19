@@ -131,12 +131,14 @@ async function checkVideo(v) {
       const cap = ((html.match(/class="Caption"[^>]*>([\s\S]*?)<div class="CaptionComments/) || [])[1] || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 600);
       if (!user && !cap) return null;
       const why = isAiChannel(user) ? "AI account" : looksAi(cap);
-      return { ai: !!why, why, title: cap.slice(0, 200), channel: user };
+      // Reel length, so the feed can send the reel back to its start when it ends.
+      const dur = +((html.match(/\\?"video_duration\\?"\s*:\s*([\d.]+)/) || [])[1] || 0);
+      return { ai: !!why, why, title: cap.slice(0, 200), channel: user, duration: dur || null };
     } catch { return null; }
   }
   return null;
 }
-const toCheck = [...library, ...items.map(x => ({ ...parseLinks(x.url)[0], id: x.id }))].filter(v => v && v.platform && !aiData.checked[v.id]);
+const toCheck = [...library, ...items.map(x => ({ ...parseLinks(x.url)[0], id: x.id }))].filter(v => v && v.platform && (!aiData.checked[v.id] || (v.platform === "instagram" && !("duration" in aiData.checked[v.id]))));
 let aiFound = 0;
 for (const v of toCheck.slice(0, 400)) {
   const r = await checkVideo(v);
