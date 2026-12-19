@@ -63,11 +63,18 @@ Each viewer gets their own learning agent, saved in their browser.
   (a red bell in the feed and the Alerts tab on `admin.html`) showing who wrote what.
 - **Bans:** from an alert or a person's page, ban for 1 hour, 1 day, 7 days or for good. Banned people can still
   watch but can't comment. The person's page shows their comments and alerts, and the admin can remove comments.
-- **Settings:** the gear button. **Hide AI videos** hides videos tagged `ai` in `links.txt` or marked as AI by the admin.
+- **Settings:** the gear button. **Hide AI videos** hides AI-made videos: ones the finder detected (titles and captions that
+  mention AI, or accounts listed as `ai channel:` in `finder.txt`), ones tagged `ai` in `links.txt`, and ones the admin marked.
+  The admin's "Not an AI video" overrides the detection.
 
 ## Instagram
 Instagram's player shows a profile header and a likes bar. The feed crops both off so only the video shows.
-Instagram doesn't let other websites start its videos automatically, so Instagram videos need one tap to play.
+Instagram doesn't let other websites start its videos automatically or loop them, so Instagram videos need one tap to play
+and show Instagram's own replay screen at the end.
+
+## Sound
+Videos play with sound, at full volume. Browsers block sound until the visitor taps the page once, so the very first video
+can start muted with a "Tap for sound" button; after the first tap everything plays with sound. The sound button turns it off.
 
 ### Switch on Firebase (about 10 minutes)
 1. Go to https://console.firebase.google.com and create a project (Google Analytics can be off).
@@ -91,4 +98,5 @@ A finder runs on GitHub once a day (`.github/workflows/find-videos.yml`). It sea
 The admin reviews them on `review.html` (linked from the admin page): a scrolling feed with **Approve**,
 **Save for later** and **Reject** (keys A, S, R on a computer). Approved videos go straight into everyone's feed.
 Before Firebase is set up, approvals are kept on that device and a button copies them as lines for `links.txt`.
-Edit `finder.txt` to change what it looks for (`search:` words and `channel:` names).
+Edit `finder.txt` to change what it looks for (`search:` words and `channel:` names). The review feed mixes channels
+and searches, and hides likely-AI videos unless **Show likely AI** is on.

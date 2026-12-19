@@ -3,6 +3,7 @@
 #
 # search: words to search YouTube Shorts for
 # channel: a YouTube channel to check for new Shorts (its @name)
+# ai channel: a YouTube or Instagram account whose videos count as AI-made (for "Hide AI videos")
 # Channels of videos already in links.txt are checked automatically.
 
 search: islamic reminder
@@ -10,6 +11,16 @@ search: quran recitation
 search: beautiful quran recitation
 search: nasheed
 search: hadith
-search: islamic animation
 search: dua
+search: stories of the prophets
+search: islamic lecture
+search: islamic history
+search: sunnah
+search: mufti menk
+search: omar suleiman
+search: nouman ali khan
 search: islami hatırlatma
+search: dini sohbet
+search: kuran tilaveti
+
+ai channel: @TowardsEternity
