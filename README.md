@@ -24,7 +24,7 @@ so they show an "Open video" button instead.
 
 ## Moods
 On their first visit, viewers pick a mood. Each picture mood cross-fades through a set of similar backgrounds
-every 30 seconds, with a slow zoom and gentle motion drawn on top:
+every 2.5 minutes, with a slow zoom and gentle motion drawn on top:
 - **Rain:** the bird-in-the-rain loop, a rainy forest, rainy city nights, with rain streaks and puddle ripples.
 - **Café:** cozy rooms and warm light, with dust drifting in the sunbeams (and falling leaves on the autumn café).
 - **Nature:** lakes, forests and a campsite, with fireflies.

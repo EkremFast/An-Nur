@@ -64,14 +64,14 @@
      A picture (or looping video) fills the screen behind the feed, and the
      canvas adds gentle motion on top of it. */
   const layer = document.getElementById("bgimg");
-  // Each picture mood rotates through a set of similar backgrounds, cross-fading every 30 seconds.
+  // Each picture mood rotates through a set of similar backgrounds, cross-fading every 2.5 minutes.
   const SETS = {
     rain: [{ video: "rain" }, { src: "forest.webp" }, { src: "rain-city.webp" }, { src: "rain-window.webp" }, { src: "rain-lake.webp" }],
     cafe: [{ src: "cafe.webp", leaves: true }, { src: "cafe-cabin.webp" }, { src: "cafe-room.webp" }, { src: "cafe-balcony.webp" }, { src: "cafe-curtains.webp" }],
     nature: [{ src: "nature-lake.webp" }, { src: "nature-autumn.webp", leaves: true }, { src: "nature-camp.webp" }],
     sunset: [{ src: "sunset-dusk.webp" }, { src: "sunset-road.webp" }, { src: "sunset-city.webp" }, { src: "sunset-clouds.webp" }, { src: "sunset-pink.webp" }, { src: "sunset-red.webp" }, { src: "sunset-gate.webp" }],
   };
-  const SWITCH_MS = 30000;
+  const SWITCH_MS = 150000; // 2.5 minutes
   let picTimer = 0, picIndex = 0, curPic = {}, picToken = 0;
   function picEl(p) {
     const el = p.video
