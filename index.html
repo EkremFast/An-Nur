@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>An-Nur</title>
+<meta name="description" content="Swipe through videos picked for you">
 <style>
   :root { --accent: #f5c542; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -78,10 +79,10 @@ const PLATFORM = {
   facebook:  { label: "Facebook",  color: "#1877f2" },
   vimeo:     { label: "Vimeo",     color: "#1ab7ea" },
   video:     { label: "Video",     color: "#aaaaaa" },
+  link:      { label: "Link",      color: "#f5c542" },
 };
 const feed = document.getElementById("feed");
 let library = [];          // every video the admins added
-let globalStats = {};      // anonymous watch stats from all viewers
 let queue = [];            // what this viewer is scrolling through (grows forever)
 let current = -1;
 let sound = false;
@@ -124,7 +125,11 @@ function mount(i) {
   if (!slide || slide.dataset.mounted) return;
   const it = queue[i];
   let el;
-  if (it.platform === "video") {
+  if (it.platform === "link") {
+    el = document.createElement("div");
+    el.style.cssText = "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#111;padding:24px;text-align:center";
+    el.innerHTML = `<div style="opacity:.8">This link can't play inside the feed.</div><a href="${esc(it.url)}" target="_blank" rel="noopener" style="background:#fff;color:#000;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Open video ↗</a>`;
+  } else if (it.platform === "video") {
     el = document.createElement("video");
     Object.assign(el, { src: it.embedId, autoplay: true, loop: true, playsInline: true, muted: !sound });
     el.addEventListener("click", () => el.paused ? el.play() : el.pause());
@@ -193,11 +198,7 @@ function endWatch() {
 document.addEventListener("visibilitychange", () => document.hidden ? pauseWatch() : resumeWatch());
 window.addEventListener("pagehide", endWatch);
 
-function report(event) {
-  const body = JSON.stringify({ ...event, viewerId: agent.viewerId });
-  if (navigator.sendBeacon) navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }));
-  else fetch("/api/events", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true });
-}
+function report() { /* no server on GitHub Pages: watch data stays on each viewer's device */ }
 
 /* ================================================================
    The For You agent
@@ -251,14 +252,6 @@ const agent = (() => {
     updatePointsChip(r);
   }
 
-  // Popularity among everyone, as a hint for videos this viewer hasn't seen
-  function popularity(v) {
-    const g = globalStats[v.id];
-    if (!g || !g.views) return 0;
-    const avg = g.seconds / g.views, skipRate = g.skips / g.views;
-    return Math.min(1, avg / 30) - skipRate * 0.5;
-  }
-
   function pickNext() {
     const keepOut = Math.min(5, library.length - 1);
     const recent = new Set(keepOut > 0 ? queue.slice(-keepOut).map(v => v.id) : []);
@@ -278,7 +271,7 @@ const agent = (() => {
       const tries = Math.min(...features(v).filter(k => !k.startsWith("video:")).map(k => s.n[k] || 0));
       const curiosity = 0.5 * Math.sqrt(logR / (1 + tries));  // try things it knows little about
       const views = s.seen[v.id]?.views || 0;
-      const score = predict(v) + 0.4 * popularity(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.05;
+      const score = predict(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.05;
       if (score > bestScore) { bestScore = score; best = v; }
     }
     return { video: best, note: noteFor(best) };
@@ -360,7 +353,7 @@ feed.addEventListener("click", async e => {
   if (e.target.closest(".open")) { agent.learn(it, 30); report({ videoId: it.id, action: "open" }); }
   if (e.target.closest(".share")) {
     agent.learn(it, 60); report({ videoId: it.id, action: "share" });
-    const link = `${location.origin}/#${it.id}`;
+    const link = `${location.origin}${location.pathname}#${it.id}`;
     if (navigator.share) { try { await navigator.share({ url: link }); } catch {} }
     else { await navigator.clipboard.writeText(link); toast("Link copied"); }
   }
@@ -369,19 +362,68 @@ feed.addEventListener("click", async e => {
 /* ================================================================
    Start
    ================================================================ */
+/* ================================================================
+   Links: read from links.txt (one video per line: link | caption | tags)
+   ================================================================ */
+function parseLink(raw) {
+  let s = String(raw || "").trim();
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  const u = new URL(s);
+  const h = u.hostname.replace(/^(www\.|m\.)/, "");
+  const url = u.href;
+  if (h === "youtu.be") return { platform: "youtube", embedId: u.pathname.slice(1).split("/")[0], url };
+  if (h.endsWith("youtube.com")) {
+    const v = u.searchParams.get("v") || (u.pathname.match(/^\/(shorts|embed|live)\/([\w-]{6,})/) || [])[2];
+    if (v) return { platform: "youtube", embedId: v, url };
+  }
+  if (h.endsWith("tiktok.com")) {
+    const id = (u.pathname.match(/\/video\/(\d+)/) || [])[1];
+    const who = (u.pathname.match(/\/@([\w.-]+)/) || [])[1];
+    if (id) return { platform: "tiktok", embedId: id, creator: who ? who.toLowerCase() : undefined, url };
+    return { platform: "link", embedId: url, url }; // short links like vm.tiktok.com can't be embedded
+  }
+  if (h.endsWith("instagram.com")) {
+    const m = u.pathname.match(/\/(reel|reels|p|tv)\/([\w-]+)/);
+    if (m) return { platform: "instagram", embedId: m[2], kind: m[1] === "p" ? "p" : "reel", url };
+  }
+  if (h.endsWith("facebook.com") || h === "fb.watch") return { platform: "facebook", embedId: url, url };
+  if (h.endsWith("vimeo.com")) { const m = u.pathname.match(/(\d{5,})/); if (m) return { platform: "vimeo", embedId: m[1], url }; }
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(u.pathname)) return { platform: "video", embedId: url, url };
+  return { platform: "link", embedId: url, url };
+}
+function idFor(v) { // stable id, so the algorithm remembers videos between visits
+  let h = 5381; for (const c of v.platform + ":" + v.embedId) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+function parseLinks(text) {
+  const out = [], seen = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    const [link, caption = "", tags = ""] = t.split("|").map(x => x.trim());
+    try {
+      const v = parseLink(link);
+      v.id = idFor(v);
+      if (seen.has(v.id)) continue; seen.add(v.id);
+      v.caption = caption;
+      v.tags = [...new Set(tags.split(",").map(x => x.trim().toLowerCase().replace(/^#/, "")).filter(Boolean))];
+      out.push(v);
+    } catch {}
+  }
+  return out;
+}
+
+/* ================================================================
+   Start
+   ================================================================ */
 (async () => {
   try {
-    const cfg = await fetch("/api/config").then(r => r.json());
-    document.title = cfg.siteName;
-    document.getElementById("title").textContent = cfg.siteName;
-  } catch {}
-  [library, globalStats] = await Promise.all([
-    fetch("/api/videos").then(r => r.json()).catch(() => []),
-    fetch("/api/stats").then(r => r.json()).catch(() => ({})),
-  ]);
+    const text = await fetch("links.txt", { cache: "no-store" }).then(r => r.ok ? r.text() : "");
+    library = parseLinks(text);
+  } catch { library = []; }
   updatePointsChip();
   if (!library.length) {
-    feed.innerHTML = `<div class="empty"><h2>No videos yet</h2><p>Admins can add links on the <a href="/admin">admin page</a>.</p></div>`;
+    feed.innerHTML = `<div class="empty"><h2>No videos yet</h2><p>Add links to <b>links.txt</b> in the GitHub repository. See the <a href="admin.html">admin page</a>.</p></div>`;
     return;
   }
   // A shared link opens that video first; otherwise the agent picks.

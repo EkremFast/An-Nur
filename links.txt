@@ -1,0 +1,11 @@
+# Add one video per line:   link | caption | tags
+# Caption and tags are optional. Tags help the For You algorithm learn what people like.
+# Lines starting with # are ignored. Delete the sample lines below and add your own.
+#
+# Examples:
+# https://www.youtube.com/shorts/VIDEO_ID | Beautiful recitation | quran, recitation
+# https://www.tiktok.com/@someone/video/1234567890123456789 | Daily reminder | reminder
+# https://www.instagram.com/reel/ABC123xyz/ | Nasheed | nasheed
+
+https://www.youtube.com/watch?v=jNQXAC9IVRw | Sample video, replace with your own | sample
+https://www.tiktok.com/@scout2015/video/6718335390845095173 | Sample TikTok | sample, animals
