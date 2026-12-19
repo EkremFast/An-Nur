@@ -52,13 +52,19 @@ Each viewer gets their own learning agent, saved in their browser.
   viewer's algorithm, but the totals stay on their device and comments say they aren't switched on.
 - When set up, the overall like/dislike ratio also nudges what new viewers see first.
 
-### Switch on shared likes and comments (about 5 minutes)
+### Switch on Firebase: shared likes, comments and admin sign-in (about 10 minutes)
 1. Go to https://console.firebase.google.com and create a project (Google Analytics can be off).
 2. Build → Firestore Database → Create database → choose a location → Start in **production mode**.
 3. Open the **Rules** tab, paste everything from `firestore.rules`, and click **Publish**.
-4. Project settings (gear icon) → General → Your apps → **Web** (`</>`), register an app (no hosting needed),
-   and copy the `firebaseConfig` object.
-5. Paste it into `firebase-config.js` as `window.FIREBASE_CONFIG = { ... };` and commit.
+4. Build → Authentication → Get started → Sign-in method → **Google** → Enable → Save.
+5. Authentication → Settings → Authorized domains → **Add domain** → `ekremfast.github.io`.
+6. Firestore → **Start collection** → ID `admins` → first document ID = your Google email
+   (exactly, e.g. `you@gmail.com`), add any field (e.g. `role` = `owner`) → Save. Repeat for each admin.
+7. Project settings (gear icon) → General → Your apps → **Web** (`</>`), register an app (no hosting needed),
+   and copy the `firebaseConfig` object into `firebase-config.js` as `window.FIREBASE_CONFIG = { ... };`.
+
+Then admins sign in on `admin.html` with Google and add videos that show up for everyone immediately.
+Videos in `links.txt` keep working alongside them.
 
 The Firebase web config is meant to be public; the rules in `firestore.rules` are what protect the data.
-Delete unwanted comments in the Firebase console under Firestore → videos → (video) → comments.
+Delete unwanted comments in the Firebase console under Firestore → videos → (video) → comments. Remove an admin by deleting their document in `admins`.

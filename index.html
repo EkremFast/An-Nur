@@ -151,6 +151,7 @@
 
 <div id="brain" class="sheet-bg"><div class="sheet" id="brainSheet" style="padding:20px;max-height:75dvh;overflow-y:auto"></div></div>
 <script src="theme.js"></script>
+<script src="links.js"></script>
 
 <script>
 /* ================================================================
@@ -552,9 +553,6 @@ feed.addEventListener("click", async e => {
 });
 
 /* ================================================================
-   Start
-   ================================================================ */
-/* ================================================================
    Likes, dislikes and comments
    Each viewer's own like/dislike is kept on their device and teaches their
    agent. Totals and comments are shared through Firebase, if it is set up
@@ -563,6 +561,7 @@ feed.addEventListener("click", async e => {
 let reactions = {};   // videoId -> 1 (liked) or -1 (disliked), this viewer only
 let counts = {};      // videoId -> { likes, dislikes, comments } from everyone
 let fdb = null;       // Firestore, when configured
+let fileLibrary = []; // videos from links.txt (admin-added ones come from Firestore)
 try { reactions = JSON.parse(localStorage.getItem("annur-reactions") || "{}"); } catch {}
 const fmt = n => !n ? "" : n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0) + "K";
 
@@ -655,6 +654,19 @@ async function startSharedData() {
     await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`);
     firebase.initializeApp(cfg);
     fdb = firebase.firestore();
+    // Videos admins added on the admin page, live for everyone
+    fdb.collection("feed").onSnapshot(snap => {
+      const fromAdmins = snap.docs.map(d => {
+        const x = d.data(); let v;
+        try { v = parseLink(x.url); } catch { return null; }
+        v.id = idFor(v); v.caption = x.caption || ""; v.tags = Array.isArray(x.tags) ? x.tags : [];
+        return v;
+      }).filter(Boolean);
+      const fileIds = new Set(fileLibrary.map(v => v.id));
+      const wasEmpty = !library.length;
+      library = [...fileLibrary, ...fromAdmins.filter(v => !fileIds.has(v.id))];
+      if (wasEmpty && library.length) { feed.innerHTML = ""; const p = agent.firstPick(); appendSlide(p.video, p.note); }
+    }, e => console.warn("Admin videos unavailable:", e));
     fdb.collection("videos").onSnapshot(snap => {
       snap.docChanges().forEach(ch => {
         const d = ch.doc.data();
@@ -666,68 +678,17 @@ async function startSharedData() {
 }
 
 /* ================================================================
-   Links: read from links.txt (one video per line: link | caption | tags)
-   ================================================================ */
-function parseLink(raw) {
-  let s = String(raw || "").trim();
-  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
-  const u = new URL(s);
-  const h = u.hostname.replace(/^(www\.|m\.)/, "");
-  const url = u.href;
-  if (h === "youtu.be") return { platform: "youtube", embedId: u.pathname.slice(1).split("/")[0], url };
-  if (h.endsWith("youtube.com")) {
-    const v = u.searchParams.get("v") || (u.pathname.match(/^\/(shorts|embed|live)\/([\w-]{6,})/) || [])[2];
-    if (v) return { platform: "youtube", embedId: v, url };
-  }
-  if (h.endsWith("tiktok.com")) {
-    const id = (u.pathname.match(/\/video\/(\d+)/) || [])[1];
-    const who = (u.pathname.match(/\/@([\w.-]+)/) || [])[1];
-    if (id) return { platform: "tiktok", embedId: id, creator: who ? who.toLowerCase() : undefined, url };
-    return { platform: "link", embedId: url, url }; // short links like vm.tiktok.com can't be embedded
-  }
-  if (h.endsWith("instagram.com")) {
-    const m = u.pathname.match(/\/(reel|reels|p|tv)\/([\w-]+)/);
-    if (m) return { platform: "instagram", embedId: m[2], kind: m[1] === "p" ? "p" : "reel", url };
-  }
-  if (h.endsWith("facebook.com") || h === "fb.watch") return { platform: "facebook", embedId: url, url };
-  if (h.endsWith("vimeo.com")) { const m = u.pathname.match(/(\d{5,})/); if (m) return { platform: "vimeo", embedId: m[1], url }; }
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(u.pathname)) return { platform: "video", embedId: url, url };
-  return { platform: "link", embedId: url, url };
-}
-function idFor(v) { // stable id, so the algorithm remembers videos between visits
-  let h = 5381; for (const c of v.platform + ":" + v.embedId) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
-  return h.toString(36);
-}
-function parseLinks(text) {
-  const out = [], seen = new Set();
-  for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t || t.startsWith("#")) continue;
-    const [link, caption = "", tags = ""] = t.split("|").map(x => x.trim());
-    try {
-      const v = parseLink(link);
-      v.id = idFor(v);
-      if (seen.has(v.id)) continue; seen.add(v.id);
-      v.caption = caption;
-      v.tags = [...new Set(tags.split(",").map(x => x.trim().toLowerCase().replace(/^#/, "")).filter(Boolean))];
-      out.push(v);
-    } catch {}
-  }
-  return out;
-}
-
-/* ================================================================
    Start
    ================================================================ */
 (async () => {
   try {
     const text = await fetch("links.txt", { cache: "no-store" }).then(r => r.ok ? r.text() : "");
-    library = parseLinks(text);
-  } catch { library = []; }
+    library = fileLibrary = parseLinks(text);
+  } catch { library = fileLibrary = []; }
   updatePointsChip();
   startSharedData();
   if (!library.length) {
-    feed.innerHTML = `<div class="empty"><h2>No videos yet</h2><p>Add links to <b>links.txt</b> in the GitHub repository. See the <a href="admin.html">admin page</a>.</p></div>`;
+    feed.innerHTML = `<div class="empty"><h2>No videos yet</h2><p>Admins can add videos on the <a href="admin.html">admin page</a>.</p></div>`;
     return;
   }
   // A shared link opens that video first; otherwise the agent picks.
