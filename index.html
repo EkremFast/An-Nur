@@ -159,6 +159,9 @@
   #likedGrid { overflow-y: auto; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .lk { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #11131c center / cover; cursor: pointer; padding: 0; text-align: left; }
   .lk span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 7px; font-size: 12px; font-weight: 600; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: #fff; }
+  .lk.noimg { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 45%, #11131c), #11131c 70%); }
+  .lk em { position: absolute; left: 22px; top: 4px; font-style: normal; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.85); }
+  #likedBtn .n { font-size: 12px; opacity: .8; }
   .lk i { position: absolute; left: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
   #likedGrid .cmuted { grid-column: 1 / -1; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -309,7 +312,7 @@ function appendSlide(it, note) {
       <div class="poster" style="${img ? `background-image:url('${img}')` : ""}"><div class="spinner"></div></div>
       <div class="badge" style="--c:${p.color}"><i></i>${p.label}</div>
       ${note ? `<div class="repeat">${esc(note)}</div>` : ""}
-      <div class="caption">${esc(it.caption)}</div>
+      <div class="caption">${esc(it.caption || ((window.AI_AUTO || {})[it.id] || {}).title || "")}</div>
     </div>
     <div class="side">
       <button class="like ${reactions[it.id] === 1 ? "on-like" : ""}" title="Like"><svg class="i"><use href="#i-heart"/></svg></button><span class="count like-n">${fmt(counts[it.id]?.likes)}</span>
@@ -345,11 +348,14 @@ function ytApply(slide, play) {
     if (+slide.dataset.i !== current || !slide._yt?.getPlayerState) return;
     const st = slide._yt.getPlayerState();
     if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
-      if (!p.isMuted()) { forcedMute = true; paintSound(); p.mute(); }
+      // Only a page nobody has touched yet gets its sound blocked; once they have tapped,
+      // scrolled with a finger or pressed a key, a slow start is just loading, so keep the sound.
+      const blocked = navigator.userActivation ? !navigator.userActivation.hasBeenActive : true;
+      if (blocked && !p.isMuted()) { forcedMute = true; paintSound(); p.mute(); }
       p.playVideo();
       setTimeout(() => { if (+slide.dataset.i === current && slide._yt?.getPlayerState && slide._yt.getPlayerState() !== YT.PlayerState.PLAYING) slide._yt.playVideo(); }, 1500);
     }
-  }, 900);
+  }, 1500);
 }
 
 function mount(i, play = true) {
@@ -833,6 +839,7 @@ function react(slide, v, value) {
   const dl = (after === 1) - (before === 1), dd = (after === -1) - (before === -1);
   c.likes = Math.max(0, (c.likes || 0) + dl); c.dislikes = Math.max(0, (c.dislikes || 0) + dd);
   paintCounts(v.id);
+  paintLikedCount();
   if (dl) syncLike(v.id, after === 1);
   if (fdb && (dl || dd)) {
     const inc = firebase.firestore.FieldValue.increment;
@@ -907,11 +914,18 @@ function openLiked() {
     vids.map(v => {
       const p = PLATFORM[v.platform] || PLATFORM.video;
       const img = v.platform === "youtube" ? `background-image:url('https://i.ytimg.com/vi/${esc(v.embedId)}/hqdefault.jpg')` : "";
-      return `<button class="lk" data-id="${esc(v.id)}" style="${img};--c:${p.color}" title="Watch"><i></i><span>${esc(v.caption || p.label)}</span></button>`;
+      const meta = (window.AI_AUTO || {})[v.id] || {};
+      const title = v.caption || meta.title || "";
+      return `<button class="lk${img ? "" : " noimg"}" data-id="${esc(v.id)}" style="${img};--c:${p.color}" title="Watch"><i></i><em>${esc(p.label)}</em><span>${esc(title.slice(0, 80) || (meta.channel ? "@" + meta.channel : p.label))}</span></button>`;
     }).join("");
   $("liked").classList.add("open");
 }
 $("likedBtn").onclick = openLiked;
+function paintLikedCount() {
+  const n = Object.values(reactions).filter(x => x === 1).length;
+  $("likedBtn").innerHTML = `<svg class="i"><use href="#i-heart"/></svg><span class="lbl">Liked${n ? ` <span class="n">${n}</span>` : ""}</span>`;
+}
+paintLikedCount();
 $("liked").addEventListener("click", e => {
   if (e.target.id === "liked" || e.target.closest(".close-sheet")) return e.currentTarget.classList.remove("open");
   const b = e.target.closest(".lk"); if (!b) return;
@@ -935,6 +949,7 @@ async function loadLikes() {
     // likes made on this device before signing in go up to the account
     Object.keys(reactions).filter(id => reactions[id] === 1 && !snap.docs.some(d => d.id === id)).forEach(id => syncLike(id, true));
     if (changed) { try { localStorage.setItem("annur-reactions", JSON.stringify(reactions)); } catch {} Object.keys(reactions).forEach(paintCounts); }
+    paintLikedCount();
   } catch {}
 }
 
@@ -1172,7 +1187,12 @@ async function startSharedData() {
    ================================================================ */
 (async () => {
   try {
-    fetch("ai.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => { window.AI_AUTO = d?.checked || {}; if (settings.hideAi) refreshHidden(); }).catch(() => {});
+    fetch("ai.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => {
+      window.AI_AUTO = d?.checked || {};
+      if (settings.hideAi) refreshHidden();
+      // fill in video names on slides that were already showing
+      [...feed.children].forEach(sl => { const v = queue[+sl.dataset.i], c = sl.querySelector(".caption"); if (v && c && !c.textContent) c.textContent = window.AI_AUTO[v.id]?.title || ""; });
+    }).catch(() => {});
     const text = await fetch("links.txt", { cache: "no-store" }).then(r => r.ok ? r.text() : "");
     library = fileLibrary = parseLinks(text);
   } catch { library = fileLibrary = []; }
