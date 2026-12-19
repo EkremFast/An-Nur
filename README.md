@@ -22,6 +22,13 @@ The `admin.html` page helps format lines and links straight to the editor.
 Use full TikTok links (`tiktok.com/@user/video/123...`). Short `vm.tiktok.com` links can't play inside the feed,
 so they show an "Open video" button instead.
 
+## Moods
+On their first visit, viewers pick a mood: **Rain** (night rain falling around the video, with ripples in puddles),
+**Café** (warm string lights, soft bokeh, steaming cups on a wooden counter) or **Calm** (slowly drifting aurora colours).
+Each mood has optional ambient sound (rain, café murmur with cups clinking, or a soft pad), generated in the
+browser so there are no audio files. The backgrounds and sound live in `theme.js`. People can change the mood or
+turn the sound on or off from the buttons at the top.
+
 ## The For You algorithm
 Each viewer gets their own learning agent, saved in their browser.
 - It times how long each video stays on screen. Watching longer earns the agent points; swiping past in
