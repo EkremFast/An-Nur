@@ -1,6 +1,7 @@
-/* An-Nur moods: animated backgrounds and ambient sound.
-   Three moods: "rain", "cafe" and "calm". Everything is drawn and synthesized
-   in the browser, so there are no image or audio files to load. */
+/* An-Nur moods: backgrounds and ambient sound.
+   Four moods: "rain", "cafe", "forest" (pictures in backgrounds/ with motion
+   drawn on top) and "calm" (drawn entirely on the canvas). Ambient sound is
+   synthesized in the browser, so there are no audio files. */
 (() => {
   const canvas = document.getElementById("bg");
   const ctx = canvas.getContext("2d");
@@ -17,132 +18,6 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     state = scenes[mood].init();
   }
-
-  /* ---------------- Rain: night city rain with puddles ---------------- */
-  const rain = {
-    init() {
-      const drops = Array.from({ length: Math.round(W * H / 5200) }, () => rain.drop(true));
-      const lights = Array.from({ length: 14 }, () => ({ x: rand(0, W), y: rand(H * .15, H * .6), r: rand(30, 90), h: rand(190, 230), a: rand(.05, .14) }));
-      return { drops, ripples: [], lights, t: 0 };
-    },
-    drop(anyY) {
-      const z = Math.random();               // depth: far drops are thin and slow
-      return { x: rand(-50, W + 50), y: anyY ? rand(-H, H) : rand(-120, -10), z, len: 10 + z * 22, v: 520 + z * 700 };
-    },
-    frame(s, dt) {
-      s.t += dt;
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#060a14"); g.addColorStop(.6, "#0b1424"); g.addColorStop(1, "#0f1b2e");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // blurred city lights behind the rain
-      for (const l of s.lights) {
-        const r = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
-        r.addColorStop(0, `hsla(${l.h},80%,70%,${l.a * (0.85 + 0.15 * Math.sin(s.t * .7 + l.x))})`);
-        r.addColorStop(1, "hsla(210,80%,60%,0)");
-        ctx.fillStyle = r; ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
-      }
-      // wet ground with soft reflections
-      const ground = H - Math.min(140, H * .16);
-      const gg = ctx.createLinearGradient(0, ground, 0, H);
-      gg.addColorStop(0, "rgba(40,70,110,0)"); gg.addColorStop(1, "rgba(60,100,150,.22)");
-      ctx.fillStyle = gg; ctx.fillRect(0, ground, W, H - ground);
-      // drops
-      ctx.lineCap = "round";
-      const wind = 0.12;
-      for (const d of s.drops) {
-        d.y += d.v * dt; d.x += d.v * wind * dt;
-        const floor = ground + d.z * (H - ground);
-        if (d.y > floor) {
-          if (d.z > .35 && s.ripples.length < 140) s.ripples.push({ x: d.x, y: floor, r: 1, max: 6 + d.z * 18, a: .5 });
-          Object.assign(d, rain.drop(false));
-        }
-        ctx.strokeStyle = `rgba(170,200,235,${0.12 + d.z * 0.35})`;
-        ctx.lineWidth = 0.6 + d.z * 1.1;
-        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.len * wind, d.y - d.len); ctx.stroke();
-      }
-      // puddle ripples
-      for (let i = s.ripples.length - 1; i >= 0; i--) {
-        const p = s.ripples[i];
-        p.r += 26 * dt; p.a -= 0.7 * dt;
-        if (p.a <= 0 || p.r > p.max) { s.ripples.splice(i, 1); continue; }
-        ctx.strokeStyle = `rgba(180,210,240,${p.a})`; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * .32, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-    },
-  };
-
-  /* ---------------- Cafe: warm lights, string bulbs, steam ---------------- */
-  const cafe = {
-    init() {
-      const bokeh = Array.from({ length: 26 }, () => ({ x: rand(0, W), y: rand(0, H * .8), r: rand(18, 70), a: rand(.05, .16), s: rand(.2, .7), p: rand(0, 6), h: rand(25, 42) }));
-      const n = Math.max(8, Math.round(W / 90));
-      const bulbs = Array.from({ length: n }, (_, i) => ({ i, n }));
-      const steam = [];
-      return { bokeh, bulbs, steam, t: 0, nextSteam: 0 };
-    },
-    cups() { // two cups resting at the bottom corners, outside the video
-      const s = Math.min(1, W / 1200) * 0.9 + 0.35;
-      return [{ x: W * .09, y: H - 30, s }, { x: W * .91, y: H - 30, s }];
-    },
-    frame(s, dt) {
-      s.t += dt;
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#1a100b"); g.addColorStop(.55, "#2a1810"); g.addColorStop(1, "#3a2216");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // warm glow from the counter
-      const glow = ctx.createRadialGradient(W / 2, H * 1.05, 0, W / 2, H * 1.05, Math.max(W, H) * .8);
-      glow.addColorStop(0, "rgba(255,170,90,.22)"); glow.addColorStop(1, "rgba(255,170,90,0)");
-      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-      // soft out-of-focus lights
-      for (const b of s.bokeh) {
-        b.y -= b.s * 6 * dt; if (b.y < -b.r) { b.y = H * .8 + b.r; b.x = rand(0, W); }
-        const a = b.a * (0.75 + 0.25 * Math.sin(s.t * b.s * 2 + b.p));
-        const r = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
-        r.addColorStop(0, `hsla(${b.h},90%,70%,${a})`); r.addColorStop(.7, `hsla(${b.h},90%,60%,${a * .5})`); r.addColorStop(1, "hsla(30,90%,60%,0)");
-        ctx.fillStyle = r; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-      }
-      // string of bulbs across the top, swaying a little
-      const sway = Math.sin(s.t * .6) * 4;
-      ctx.strokeStyle = "rgba(20,12,8,.9)"; ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      for (let x = -10; x <= W + 10; x += 10) { const y = 34 + Math.sin(x / W * Math.PI * 3) * 14 + sway * Math.sin(x / 200); x === -10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-      ctx.stroke();
-      for (const b of s.bulbs) {
-        const x = (b.i + .5) / b.n * W, y = 34 + Math.sin(x / W * Math.PI * 3) * 14 + sway * Math.sin(x / 200) + 10;
-        const fl = 0.85 + 0.15 * Math.sin(s.t * 3 + b.i * 1.7);
-        const r = ctx.createRadialGradient(x, y, 0, x, y, 38);
-        r.addColorStop(0, `rgba(255,200,120,${.55 * fl})`); r.addColorStop(1, "rgba(255,180,100,0)");
-        ctx.fillStyle = r; ctx.fillRect(x - 38, y - 38, 76, 76);
-        ctx.fillStyle = `rgba(255,226,170,${fl})`; ctx.beginPath(); ctx.ellipse(x, y, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      // wooden counter
-      const top = H - 46;
-      const wood = ctx.createLinearGradient(0, top, 0, H);
-      wood.addColorStop(0, "#5a3622"); wood.addColorStop(1, "#2e1a10");
-      ctx.fillStyle = wood; ctx.fillRect(0, top, W, H - top);
-      ctx.fillStyle = "rgba(255,200,150,.12)"; ctx.fillRect(0, top, W, 2);
-      // cups and steam
-      for (const c of cafe.cups()) {
-        const w = 46 * c.s, h = 36 * c.s;
-        ctx.fillStyle = "#efe6dc";
-        ctx.beginPath(); ctx.moveTo(c.x - w / 2, c.y - h); ctx.lineTo(c.x + w / 2, c.y - h); ctx.lineTo(c.x + w * .38, c.y); ctx.lineTo(c.x - w * .38, c.y); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "#efe6dc"; ctx.lineWidth = 4 * c.s;
-        ctx.beginPath(); ctx.arc(c.x + w * .52, c.y - h * .55, h * .24, -Math.PI / 2, Math.PI / 2); ctx.stroke();
-        ctx.fillStyle = "#6b3f24"; ctx.beginPath(); ctx.ellipse(c.x, c.y - h, w / 2, 4 * c.s, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(c.x, c.y + 2, w * .55, 4 * c.s, 0, 0, Math.PI * 2); ctx.fill();
-        if (s.t > s.nextSteam) s.steam.push({ x: c.x + rand(-w * .2, w * .2), y: c.y - h - 4, a: .22, r: 6 * c.s, p: rand(0, 6) });
-      }
-      if (s.t > s.nextSteam) s.nextSteam = s.t + .12;
-      for (let i = s.steam.length - 1; i >= 0; i--) {
-        const p = s.steam[i];
-        p.y -= 22 * dt; p.r += 7 * dt; p.a -= .07 * dt; p.x += Math.sin(s.t * 1.5 + p.p) * 10 * dt;
-        if (p.a <= 0) { s.steam.splice(i, 1); continue; }
-        const r = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-        r.addColorStop(0, `rgba(255,245,235,${p.a})`); r.addColorStop(1, "rgba(255,245,235,0)");
-        ctx.fillStyle = r; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      }
-    },
-  };
 
   /* ---------------- Calm: slow aurora bloom, like a desktop wallpaper ---------------- */
   const calm = {
@@ -184,7 +59,103 @@
     },
   };
 
-  const scenes = { rain, cafe, calm };
+  /* ---------------- Picture moods ----------------
+     A picture (or looping video) fills the screen behind the feed, and the
+     canvas adds gentle motion on top of it. */
+  const layer = document.getElementById("bgimg");
+  function showPicture(m) {
+    const pics = {
+      rain: `<video autoplay muted loop playsinline poster="backgrounds/rain.jpg"><source src="backgrounds/rain.webm" type="video/webm"><source src="backgrounds/rain.mp4" type="video/mp4"></video>`,
+      cafe: `<img src="backgrounds/cafe.webp" alt="">`,
+      forest: `<img src="backgrounds/forest.webp" alt="">`,
+    };
+    layer.innerHTML = pics[m] || "";
+    const v = layer.querySelector("video");
+    if (v) { v.muted = true; if (reduceMotion) v.removeAttribute("autoplay"); else v.play().catch(() => {}); }
+  }
+  function vignette(color, strength) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75);
+    g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(${color},${strength})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  // falling streaks, shared by the rainy pictures
+  function streaks(s, dt, alpha, ground) {
+    ctx.lineCap = "round";
+    for (const d of s.drops) {
+      d.y += d.v * dt; d.x += d.v * .08 * dt;
+      if (d.y > ground + d.z * (H - ground)) {
+        if (s.ripples && d.z > .4 && s.ripples.length < 90) s.ripples.push({ x: d.x, y: ground + d.z * (H - ground), r: 1, max: 5 + d.z * 16, a: .45 });
+        d.y = rand(-120, -10); d.x = rand(-50, W + 50);
+      }
+      ctx.strokeStyle = `rgba(220,235,255,${alpha * (0.3 + d.z * 0.7)})`;
+      ctx.lineWidth = 0.5 + d.z;
+      ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.len * .08, d.y - d.len); ctx.stroke();
+    }
+    if (!s.ripples) return;
+    for (let i = s.ripples.length - 1; i >= 0; i--) {
+      const p = s.ripples[i]; p.r += 22 * dt; p.a -= .6 * dt;
+      if (p.a <= 0 || p.r > p.max) { s.ripples.splice(i, 1); continue; }
+      ctx.strokeStyle = `rgba(210,230,250,${p.a})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * .3, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  const makeDrops = n => Array.from({ length: n }, () => { const z = Math.random(); return { x: rand(-50, W + 50), y: rand(-H, H), z, len: 12 + z * 26, v: 600 + z * 700 }; });
+
+  const rainPic = {
+    picture: true,
+    init() { return { drops: makeDrops(Math.round(W * H / 26000)) }; },
+    frame(s, dt) {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "rgba(4,10,20,.25)"; ctx.fillRect(0, 0, W, H); // a touch darker so the video stands out
+      streaks(s, dt, .35, H);
+      vignette("2,6,14", .65);
+    },
+  };
+  const cafePic = {
+    picture: true,
+    init() {
+      const motes = Array.from({ length: 70 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(.6, 2.2), vx: rand(-6, 6), vy: rand(-8, -2), a: rand(.2, .7), p: rand(0, 6) }));
+      const leaves = Array.from({ length: 7 }, () => cafePic.leaf(true));
+      return { motes, leaves, t: 0 };
+    },
+    leaf(anyY) { return { x: rand(0, W), y: anyY ? rand(-H, H) : -20, v: rand(30, 60), sw: rand(.8, 1.6), p: rand(0, 6), rot: rand(0, 6), size: rand(6, 11), hue: rand(18, 40) }; },
+    frame(s, dt) {
+      s.t += dt;
+      ctx.clearRect(0, 0, W, H);
+      // warm light wash from the windows
+      const g = ctx.createLinearGradient(W, 0, 0, H);
+      g.addColorStop(0, `rgba(255,200,120,${.12 + .03 * Math.sin(s.t * .4)})`); g.addColorStop(1, "rgba(255,200,120,0)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // dust floating in the sunbeams
+      for (const m of s.motes) {
+        m.x += m.vx * dt + Math.sin(s.t + m.p) * 4 * dt; m.y += m.vy * dt;
+        if (m.y < -5) { m.y = H + 5; m.x = rand(0, W); }
+        ctx.fillStyle = `rgba(255,235,190,${m.a * (0.5 + 0.5 * Math.sin(s.t * 1.3 + m.p))})`;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+      }
+      // a few autumn leaves drifting down
+      for (const l of s.leaves) {
+        l.y += l.v * dt; l.x += Math.sin(s.t * l.sw + l.p) * 30 * dt; l.rot += dt * l.sw;
+        if (l.y > H + 20) Object.assign(l, cafePic.leaf(false));
+        ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
+        ctx.fillStyle = `hsla(${l.hue},85%,48%,.9)`;
+        ctx.beginPath(); ctx.ellipse(0, 0, l.size, l.size * .5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      vignette("30,14,4", .55);
+    },
+  };
+  const forestPic = {
+    picture: true,
+    init() { return { drops: makeDrops(Math.round(W * H / 9000)), ripples: [] }; },
+    frame(s, dt) {
+      ctx.clearRect(0, 0, W, H);
+      streaks(s, dt, .5, H * .8);   // the lake is the bottom of the picture
+      vignette("3,10,20", .55);
+    },
+  };
+
+  const scenes = { rain: rainPic, cafe: cafePic, forest: forestPic, calm };
 
   function loop(t) {
     const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
@@ -247,6 +218,13 @@
       every(3500, 9000, () => { const f = rand(2200, 3600); blip(f, .5, .025); blip(f * 2.7, .3, .01); }); // cups and spoons
       every(9000, 20000, () => blip(rand(180, 260), 1.6, .02, "triangle"));                                // a soft low note
     },
+    forest() {
+      noise("white", [["highpass", 700], ["lowpass", 5000]], .1);
+      noise("brown", [["lowpass", 500]], .3);
+      dripBuf = noiseBuffer("white");
+      every(40, 160, () => drip(rand(.015, .06)));
+      every(6000, 15000, () => { const f = rand(2600, 3400); blip(f, .12, .02); setTimeout(() => blip(f * 1.12, .14, .018), 140); }); // a distant bird
+    },
     calm() {
       const pad = ac.createGain(); pad.gain.value = 0; pad.connect(master); nodes.push(pad);
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900; lp.connect(pad);
@@ -283,6 +261,7 @@
     set(m) {
       if (!scenes[m]) m = "calm";
       mood = m; document.documentElement.dataset.mood = m;
+      showPicture(m);
       try { localStorage.setItem("annur-mood", m); } catch {}
       state = scenes[m].init();
       if (reduceMotion) scenes[m].frame(state, 0); else start();
@@ -301,6 +280,7 @@
   try { saved = localStorage.getItem("annur-mood"); ambientOn = localStorage.getItem("annur-ambient") === "1"; volume = +(localStorage.getItem("annur-volume") ?? .6); } catch {}
   mood = scenes[saved] ? saved : "calm";
   document.documentElement.dataset.mood = mood;
+  showPicture(mood);
   resize();
   if (reduceMotion) scenes[mood].frame(state, 0); else start();
   window.Mood.firstVisit = !saved;
