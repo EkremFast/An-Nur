@@ -1,12 +1,10 @@
-// Shared likes, dislikes and comments use Firebase (free).
-// Leave this as null to run without them: likes still teach each viewer's algorithm,
-// but totals and comments won't be shared.
-//
-// To switch them on, paste your Firebase web app config here, for example:
-// window.FIREBASE_CONFIG = {
-//   apiKey: "AIza...",
-//   authDomain: "your-project.firebaseapp.com",
-//   projectId: "your-project",
-//   appId: "1:123:web:abc"
-// };
-window.FIREBASE_CONFIG = null;
+// Firebase settings for accounts, comments, shared likes and the admin tools.
+// These values are meant to be public; firestore.rules is what protects the data.
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBD_asX8IMbfLe_Cw-p9yL7H-2j94bZzg4",
+  authDomain: "an-nur-c2c93.firebaseapp.com",
+  projectId: "an-nur-c2c93",
+  storageBucket: "an-nur-c2c93.firebasestorage.app",
+  messagingSenderId: "222213190203",
+  appId: "1:222213190203:web:a35a0b85e77a6c5971221e"
+};
