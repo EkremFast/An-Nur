@@ -1,58 +1,33 @@
 # An-Nur – scrolling video feed
 
-Visitors swipe or scroll through videos one at a time, like TikTok or Shorts.
-Only admins add content, by pasting links. Links from different platforms mix in one feed.
+A TikTok / Shorts style feed. Visitors swipe through videos one at a time. Only admins add videos,
+by putting links in `links.txt`. YouTube, TikTok, Instagram, Facebook, Vimeo and .mp4 links all mix in one feed.
 
-Supported links: YouTube (Shorts and normal videos), TikTok (including vm.tiktok.com short links),
-Instagram Reels and posts, Facebook videos, Vimeo, and direct .mp4/.webm files.
+Runs on GitHub Pages: no server needed.
 
-## Run it on your computer
-1. Install Node.js 18 or newer from https://nodejs.org
-2. In this folder run:
-   - Mac/Linux: `ADMIN_PASSWORD=yourpassword npm start`
-   - Windows (PowerShell): `$env:ADMIN_PASSWORD="yourpassword"; npm start`
-3. Open http://localhost:3000 for the feed and http://localhost:3000/admin to add links.
+## Turn it on
+Settings → Pages → Source: **Deploy from a branch** → Branch: **main**, folder **/ (root)** → Save.
+After a minute the site is at `https://<your-username>.github.io/<repo-name>/`.
 
-No packages to install. Videos are saved in `data/videos.json`.
+## Add videos
+Edit `links.txt` on GitHub (pencil icon), one video per line:
 
-## Put it online (free option: Render)
-1. Put this folder in a GitHub repository.
-2. On render.com create a new **Web Service** from that repo.
-   Build command: (leave empty) · Start command: `npm start`
-3. Add environment variables: `ADMIN_PASSWORD` (required), `SITE_NAME` (optional, default "An-Nur").
-4. Add a **Disk** mounted at `/data` and set `DATA_DIR=/data` so your links survive restarts.
+```
+https://www.youtube.com/shorts/VIDEO_ID | Caption | tag1, tag2
+```
 
-Any host that runs Node works (Railway, Fly.io, a VPS).
+Caption and tags are optional. Commit, and the site updates in a minute or two.
+The `admin.html` page helps format lines and links straight to the editor.
 
-## Settings
-| Variable | Default | What it does |
-|---|---|---|
-| `ADMIN_PASSWORD` | `changeme` | Password for /admin. Always set this. |
-| `SITE_NAME` | `An-Nur` | Name shown at the top |
-| `PORT` | `3000` | Port to listen on |
-| `DATA_DIR` | `./data` | Where videos.json is stored |
+Use full TikTok links (`tiktok.com/@user/video/123...`). Short `vm.tiktok.com` links can't play inside the feed,
+so they show an "Open video" button instead.
 
 ## The For You algorithm
-Every viewer gets their own learning agent, saved in their browser (no account needed).
-- It times how long each video stays on screen. Watching longer earns the agent points,
-  swiping past in under 2 seconds loses points. Opening or sharing a video counts as a strong like.
-- After each video it updates what it thinks that viewer likes: platform, tags, TikTok creator,
-  and the video itself. Then it picks the next video it expects to be watched the longest.
-- About 1 in 8 picks is random, and it gives extra chances to things it knows little about,
-  so it keeps discovering new tastes.
-- Unseen videos come first. When a viewer has seen everything the feed doesn't stop: the
-  least-watched videos come back ("You might have missed this"), leaning towards what they enjoy.
-- Tap the 🧠 points button to see the agent's points and what it thinks you like, or reset it.
-- Anonymous totals (views, average watch time, skip rate) are shown per video on the admin page
-  and used as a popularity hint for new viewers. Saved in `data/stats.json`.
-
-Add tags when you add links (e.g. `quran, reminder, nasheed`). The more tagged videos, the better it learns.
-
-## Using the feed
-- Scroll, swipe, or use the arrow keys to move between videos.
-- 🔇 button turns sound on (browsers start videos muted until you tap).
-- ↗ opens the video on its original site; ⤴ shares a link to that exact video.
-
-## Admin page
-- Paste one or many links (one per line) and an optional caption, then "Add to feed".
-- Edit captions and tags in place, remove with ✕. Each video shows its views, average watch time and skip rate.
+Each viewer gets their own learning agent, saved in their browser.
+- It times how long each video stays on screen. Watching longer earns the agent points; swiping past in
+  under 2 seconds loses points. Opening or sharing counts as a strong like.
+- It learns what that viewer likes (platform, tags, TikTok creator, the video itself) and picks the next
+  video it expects them to watch longest. About 1 in 8 picks is random so it keeps discovering.
+- Unseen videos come first. When everything has been seen, the feed keeps going and brings back the
+  least-watched videos first ("You might have missed this").
+- The 🧠 button shows the points and what it thinks you like, and can reset it.
