@@ -30,4 +30,4 @@ Each viewer gets their own learning agent, saved in their browser.
   video it expects them to watch longest. About 1 in 8 picks is random so it keeps discovering.
 - Unseen videos come first. When everything has been seen, the feed keeps going and brings back the
   least-watched videos first ("You might have missed this").
-- The 🧠 button shows the points and what it thinks you like, and can reset it.
+- Points are hidden from viewers. To show the 🧠 button (points, what it thinks you like, reset), remove `hidden` from `brainBtn` in index.html.
