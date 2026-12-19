@@ -345,11 +345,14 @@ function ytApply(slide, play) {
     if (+slide.dataset.i !== current || !slide._yt?.getPlayerState) return;
     const st = slide._yt.getPlayerState();
     if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
-      if (!p.isMuted()) { forcedMute = true; paintSound(); p.mute(); }
+      // Only a page nobody has touched yet gets its sound blocked; once they have tapped,
+      // scrolled with a finger or pressed a key, a slow start is just loading, so keep the sound.
+      const blocked = navigator.userActivation ? !navigator.userActivation.hasBeenActive : true;
+      if (blocked && !p.isMuted()) { forcedMute = true; paintSound(); p.mute(); }
       p.playVideo();
       setTimeout(() => { if (+slide.dataset.i === current && slide._yt?.getPlayerState && slide._yt.getPlayerState() !== YT.PlayerState.PLAYING) slide._yt.playVideo(); }, 1500);
     }
-  }, 900);
+  }, 1500);
 }
 
 function mount(i, play = true) {

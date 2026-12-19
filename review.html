@@ -162,8 +162,8 @@ const io = new IntersectionObserver(es => es.forEach(e => {
           setTimeout(() => {
             if (player !== p || !el.isConnected) return;
             const st = p.getPlayerState();
-            if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { if (!p.isMuted()) { forcedMute = true; p.mute(); } p.playVideo(); paintTap(); }
-          }, 900);
+            if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { if (!p.isMuted() && navigator.userActivation && !navigator.userActivation.hasBeenActive) { forcedMute = true; p.mute(); } p.playVideo(); }
+          }, 1500);
         } } });
       });
     }
