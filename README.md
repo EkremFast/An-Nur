@@ -16,7 +16,7 @@ Edit `links.txt` on GitHub (pencil icon), one video per line:
 https://www.youtube.com/shorts/VIDEO_ID | Caption | tag1, tag2
 ```
 
-Caption and tags are optional. Commit, and the site updates in a minute or two.
+Caption and tags are optional. Add the tag `ai` to videos made with AI, so people who turn on "Hide AI videos" don't see them. Commit, and the site updates in a minute or two.
 The `admin.html` page helps format lines and links straight to the editor.
 
 Use full TikTok links (`tiktok.com/@user/video/123...`). Short `vm.tiktok.com` links can't play inside the feed,
@@ -43,22 +43,52 @@ Each viewer gets their own learning agent, saved in their browser.
   video it expects them to watch longest. About 1 in 8 picks is random so it keeps discovering.
 - Unseen videos come first. When everything has been seen, the feed keeps going and brings back the
   least-watched videos first ("You might have missed this").
-- Points are hidden from viewers. To show the 🧠 button (points, what it thinks you like, reset), remove `hidden` from `brainBtn` in index.html.
+- Points are hidden from viewers. To show the points button (points, what it thinks you like, reset), remove `hidden` from `brainBtn` in index.html.
 
 ## Likes, dislikes and comments
-- ♥ and 👎 on each video. A like is a strong "more like this" for that viewer's algorithm, a dislike a strong
-  "less like this" (and skips to the next video). Tapping again takes it back. Posting a comment also counts as interest.
+- Heart and thumbs-down buttons on each video. A like is a strong "more like this" for that viewer's algorithm,
+  a dislike a strong "less like this" (and skips to the next video). Tapping again takes it back. Posting a comment also counts as interest.
 - Totals and comments are shared through Firebase (free). Until it's set up, likes and dislikes still teach each
   viewer's algorithm, but the totals stay on their device and comments say they aren't switched on.
 - When set up, the overall like/dislike ratio also nudges what new viewers see first.
 
-### Switch on shared likes and comments (about 5 minutes)
+## Accounts, admin and moderation (needs Firebase)
+- **Joining:** the first time someone visits, they sign in with Google and pick a name. The name is tied to
+  their account and shows on their comments. They can change it in Settings.
+- **Admin:** only `ahmetcakar@gmail.com` is the admin (set in `firestore.rules` and `ADMIN_EMAIL` in `links.js`).
+  The admin sees a shield button on every video: **Block this video** (with a confirm screen) removes it from
+  everyone's feed, and **Mark as AI video** tags it. Blocked videos can be unblocked on `admin.html` → Videos.
+- **Comments:** signed-in people can comment and talk under each video, and report comments.
+- **Swear and toxic filter:** comments with swearing, slurs or insults aren't posted. The admin gets an alert
+  (a red bell in the feed and the Alerts tab on `admin.html`) showing who wrote what.
+- **Bans:** from an alert or a person's page, ban for 1 hour, 1 day, 7 days or for good. Banned people can still
+  watch but can't comment. The person's page shows their comments and alerts, and the admin can remove comments.
+- **Settings:** the gear button. **Hide AI videos** hides videos tagged `ai` in `links.txt` or marked as AI by the admin.
+
+## Instagram
+Instagram's player shows a profile header and a likes bar. The feed crops both off so only the video shows.
+Instagram doesn't let other websites start its videos automatically, so Instagram videos need one tap to play.
+
+### Switch on Firebase (about 10 minutes)
 1. Go to https://console.firebase.google.com and create a project (Google Analytics can be off).
 2. Build → Firestore Database → Create database → choose a location → Start in **production mode**.
 3. Open the **Rules** tab, paste everything from `firestore.rules`, and click **Publish**.
-4. Project settings (gear icon) → General → Your apps → **Web** (`</>`), register an app (no hosting needed),
-   and copy the `firebaseConfig` object.
-5. Paste it into `firebase-config.js` as `window.FIREBASE_CONFIG = { ... };` and commit.
+4. Build → Authentication → Get started → Sign-in method → **Google** → Enable → Save.
+5. Authentication → Settings → Authorized domains → **Add domain** → `ekremfast.github.io`.
+6. Project settings (gear icon) → General → Your apps → **Web** (`</>`), register an app (no hosting needed),
+   and copy the `firebaseConfig` object into `firebase-config.js` as `window.FIREBASE_CONFIG = { ... };`.
+
+Then everyone signs in on their first visit, and the admin adds videos on `admin.html` that show up for everyone
+immediately. Videos in `links.txt` keep working alongside them.
 
 The Firebase web config is meant to be public; the rules in `firestore.rules` are what protect the data.
-Delete unwanted comments in the Firebase console under Firestore → videos → (video) → comments.
+
+## Finding new videos
+A finder runs on GitHub once a day (`.github/workflows/find-videos.yml`). It searches YouTube Shorts for the words in
+`finder.txt`, checks the channels of videos already in the feed for new Shorts, and saves what it found in
+`candidates.json`. Run it any time from the **Actions** tab → **Find videos** → **Run workflow**.
+
+The admin reviews them on `review.html` (linked from the admin page): a scrolling feed with **Approve**,
+**Save for later** and **Reject** (keys A, S, R on a computer). Approved videos go straight into everyone's feed.
+Before Firebase is set up, approvals are kept on that device and a button copies them as lines for `links.txt`.
+Edit `finder.txt` to change what it looks for (`search:` words and `channel:` names).

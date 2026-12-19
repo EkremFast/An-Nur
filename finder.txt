@@ -1,0 +1,15 @@
+# What the video finder looks for. It runs once a day on GitHub (Actions tab -> Find videos)
+# and puts what it finds on review.html, where the admin approves, rejects or saves each one.
+#
+# search: words to search YouTube Shorts for
+# channel: a YouTube channel to check for new Shorts (its @name)
+# Channels of videos already in links.txt are checked automatically.
+
+search: islamic reminder
+search: quran recitation
+search: beautiful quran recitation
+search: nasheed
+search: hadith
+search: islamic animation
+search: dua
+search: islami hatırlatma
