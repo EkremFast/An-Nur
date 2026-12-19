@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<script src="firebase-config.js"></script>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preconnect" href="https://www.google.com">
@@ -40,6 +41,24 @@
   header button.on { background: var(--accent); color: #000; }
   .empty { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; opacity: .85; }
   .empty a { color: var(--accent); }
+  .side .count { display: block; font-size: 12px; text-align: center; margin-top: -12px; color: #ddd; text-shadow: 0 1px 2px #000; min-height: 14px; }
+  .side button.on-like { background: #e11d48; }
+  .side button.on-dislike { background: #475569; }
+  #comments { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.5); display: none; align-items: flex-end; justify-content: center; }
+  #comments.open { display: flex; }
+  #comments .sheet { width: 100%; max-width: 480px; height: 70dvh; background: #18181b; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; }
+  #comments .top { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #2a2a2f; }
+  #comments .top button { border: 0; background: none; color: #fff; font-size: 22px; cursor: pointer; width: 44px; height: 44px; }
+  #cList { flex: 1; overflow-y: auto; padding: 8px 16px; }
+  .cm { padding: 10px 0; border-bottom: 1px solid #222; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+  .cm b { font-size: 13px; color: #aaa; font-weight: 600; } .cm small { color: #666; font-size: 12px; margin-left: 6px; }
+  #cForm { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #2a2a2f; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  #cForm input { background: #0e0e10; color: #fff; border: 1px solid #2a2a2f; border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+  #cForm .row { display: flex; gap: 8px; } #cForm .row input { flex: 1; }
+  #cForm button { border: 0; border-radius: 10px; padding: 0 16px; background: #f5c542; color: #000; font-weight: 600; font-size: 15px; cursor: pointer; }
+  #cForm button:disabled { opacity: .5; }
+  #cForm[hidden] { display: none; }
+  .cmuted { color: #888; font-size: 14px; padding: 20px 0; text-align: center; }
   #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: rgba(30,30,30,.95); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.show { opacity: 1; }
   .nav { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 10px; z-index: 10; }
@@ -71,6 +90,14 @@
 <main id="feed"></main>
 <div class="nav"><button id="up" title="Previous (↑)">▲</button><button id="down" title="Next (↓)">▼</button></div>
 <div id="toast"></div>
+<div id="comments"><div class="sheet">
+  <div class="top"><b id="cTitle">Comments</b><button id="cClose" title="Close">✕</button></div>
+  <div id="cList"></div>
+  <form id="cForm">
+    <input id="cName" maxlength="30" placeholder="Your name" autocomplete="nickname">
+    <div class="row"><input id="cText" maxlength="300" placeholder="Add a comment…" autocomplete="off"><button id="cSend">Post</button></div>
+  </form>
+</div></div>
 <div id="brain"><div class="sheet" id="brainSheet"></div></div>
 
 <script>
@@ -118,6 +145,9 @@ function appendSlide(it, note) {
       <div class="caption">${esc(it.caption)}</div>
     </div>
     <div class="side">
+      <button class="like ${reactions[it.id] === 1 ? "on-like" : ""}" title="Like">♥</button><span class="count like-n">${fmt(counts[it.id]?.likes)}</span>
+      <button class="dislike ${reactions[it.id] === -1 ? "on-dislike" : ""}" title="Dislike">👎</button><span class="count dislike-n">${fmt(counts[it.id]?.dislikes)}</span>
+      <button class="comment" title="Comments">💬</button><span class="count comment-n">${fmt(counts[it.id]?.comments)}</span>
       <a class="open" href="${esc(it.url)}" target="_blank" rel="noopener" title="Open on ${p.label}">↗</a>
       <button class="share" title="Share">⤴</button>
     </div>`;
@@ -297,6 +327,20 @@ const agent = (() => {
     updatePointsChip(r);
   }
 
+  // A like or dislike is a direct signal: it teaches the agent without counting as a view.
+  function feedback(v, r) {
+    const err = r - predict(v), f = features(v);
+    f.forEach(k => { s.w[k] = (s.w[k] || 0) + LEARNING_RATE * err / Math.sqrt(f.length); s.n[k] = (s.n[k] || 0) + 1; });
+    s.points = Math.round((s.points + r * 10) * 10) / 10;
+    persist(); updatePointsChip(r);
+  }
+
+  // What everyone else thought: likes vs dislikes across all viewers (needs the shared database)
+  function popularity(v) {
+    const c = counts[v.id]; if (!c) return 0;
+    return ((c.likes || 0) - (c.dislikes || 0)) / ((c.likes || 0) + (c.dislikes || 0) + 3);
+  }
+
   function pickNext() {
     const keepOut = Math.min(5, library.length - 1);
     const recent = new Set(keepOut > 0 ? queue.slice(-keepOut).map(v => v.id) : []);
@@ -316,7 +360,7 @@ const agent = (() => {
       const tries = Math.min(...features(v).filter(k => !k.startsWith("video:")).map(k => s.n[k] || 0));
       const curiosity = 0.5 * Math.sqrt(logR / (1 + tries));  // try things it knows little about
       const views = s.seen[v.id]?.views || 0;
-      const score = predict(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.05;
+      const score = predict(v) + 0.5 * popularity(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.05;
       if (score > bestScore) { bestScore = score; best = v; }
     }
     return { video: best, note: noteFor(best) };
@@ -331,7 +375,7 @@ const agent = (() => {
   function reset() { localStorage.removeItem(KEY); location.reload(); }
 
   return {
-    learn, pickNext, likes, reset,
+    learn, feedback, pickNext, likes, reset,
     get viewerId() { return s.viewerId; },
     get points() { return s.points; },
     get rounds() { return s.rounds; },
@@ -398,6 +442,9 @@ document.addEventListener("keydown", e => {
 feed.addEventListener("click", async e => {
   const slide = e.target.closest(".slide"); if (!slide) return;
   const it = queue[+slide.dataset.i];
+  if (e.target.closest(".like")) react(slide, it, 1);
+  if (e.target.closest(".dislike")) react(slide, it, -1);
+  if (e.target.closest(".comment")) openComments(it);
   if (e.target.closest(".open")) { agent.learn(it, 30); report({ videoId: it.id, action: "open" }); }
   if (e.target.closest(".share")) {
     agent.learn(it, 60); report({ videoId: it.id, action: "share" });
@@ -410,6 +457,117 @@ feed.addEventListener("click", async e => {
 /* ================================================================
    Start
    ================================================================ */
+/* ================================================================
+   Likes, dislikes and comments
+   Each viewer's own like/dislike is kept on their device and teaches their
+   agent. Totals and comments are shared through Firebase, if it is set up
+   in firebase-config.js. Without it, likes still work for the algorithm.
+   ================================================================ */
+let reactions = {};   // videoId -> 1 (liked) or -1 (disliked), this viewer only
+let counts = {};      // videoId -> { likes, dislikes, comments } from everyone
+let fdb = null;       // Firestore, when configured
+try { reactions = JSON.parse(localStorage.getItem("annur-reactions") || "{}"); } catch {}
+const fmt = n => !n ? "" : n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0) + "K";
+
+function paintCounts(id) {
+  [...feed.children].forEach(sl => {
+    const v = queue[+sl.dataset.i]; if (!v || v.id !== id) return;
+    const c = counts[id] || {};
+    sl.querySelector(".like-n").textContent = fmt(c.likes);
+    sl.querySelector(".dislike-n").textContent = fmt(c.dislikes);
+    sl.querySelector(".comment-n").textContent = fmt(c.comments);
+    sl.querySelector(".like").classList.toggle("on-like", reactions[id] === 1);
+    sl.querySelector(".dislike").classList.toggle("on-dislike", reactions[id] === -1);
+  });
+}
+
+function react(slide, v, value) {
+  const before = reactions[v.id] || 0;
+  const after = before === value ? 0 : value;          // tapping again takes it back
+  if (after) reactions[v.id] = after; else delete reactions[v.id];
+  try { localStorage.setItem("annur-reactions", JSON.stringify(reactions)); } catch {}
+
+  // Teach the agent: a like is a strong "more like this", a dislike a strong "less".
+  if (after === 1) agent.feedback(v, 2);
+  else if (after === -1) agent.feedback(v, -2);
+  else agent.feedback(v, 0);                              // undo pulls it back towards neutral
+
+  // Update totals for everyone
+  const c = counts[v.id] || (counts[v.id] = { likes: 0, dislikes: 0, comments: 0 });
+  const dl = (after === 1) - (before === 1), dd = (after === -1) - (before === -1);
+  c.likes = Math.max(0, (c.likes || 0) + dl); c.dislikes = Math.max(0, (c.dislikes || 0) + dd);
+  paintCounts(v.id);
+  if (fdb && (dl || dd)) {
+    const inc = firebase.firestore.FieldValue.increment;
+    const upd = {}; if (dl) upd.likes = inc(dl); if (dd) upd.dislikes = inc(dd);
+    fdb.collection("videos").doc(v.id).set(upd, { merge: true }).catch(() => {});
+  }
+  if (after === -1) { toast("Got it, you'll see less like this"); setTimeout(() => go(1), 500); }
+}
+
+let unsubComments = null, commentVideo = null;
+const ago = ms => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d"; };
+function openComments(v) {
+  commentVideo = v;
+  document.getElementById("comments").classList.add("open");
+  const list = document.getElementById("cList");
+  if (!fdb) {
+    list.innerHTML = `<div class="cmuted">Comments aren't switched on yet.</div>`;
+    document.getElementById("cForm").hidden = true;
+    return;
+  }
+  document.getElementById("cForm").hidden = false;
+  try { document.getElementById("cName").value = localStorage.getItem("annur-name") || ""; } catch {}
+  list.innerHTML = `<div class="cmuted">Loading…</div>`;
+  unsubComments?.();
+  unsubComments = fdb.collection("videos").doc(v.id).collection("comments").orderBy("at", "desc").limit(100)
+    .onSnapshot(snap => {
+      list.innerHTML = snap.empty ? `<div class="cmuted">No comments yet. Be the first.</div>` :
+        snap.docs.map(d => { const c = d.data(); return `<div class="cm"><b>${esc(c.name || "Someone")}</b><small>${c.at ? ago(c.at.toMillis()) : "now"}</small><div>${esc(c.text)}</div></div>`; }).join("");
+    }, () => { list.innerHTML = `<div class="cmuted">Couldn't load comments.</div>`; });
+}
+function closeComments() { document.getElementById("comments").classList.remove("open"); unsubComments?.(); unsubComments = null; }
+document.getElementById("cClose").onclick = closeComments;
+document.getElementById("comments").addEventListener("click", e => { if (e.target.id === "comments") closeComments(); });
+document.getElementById("cForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = document.getElementById("cName").value.trim().slice(0, 30) || "Someone";
+  const text = document.getElementById("cText").value.trim().slice(0, 300);
+  if (!text || !fdb || !commentVideo) return;
+  const btn = document.getElementById("cSend"); btn.disabled = true;
+  try {
+    localStorage.setItem("annur-name", name);
+    const ref = fdb.collection("videos").doc(commentVideo.id);
+    await ref.collection("comments").add({ name, text, at: firebase.firestore.FieldValue.serverTimestamp() });
+    await ref.set({ comments: firebase.firestore.FieldValue.increment(1) }, { merge: true });
+    document.getElementById("cText").value = "";
+    agent.feedback(commentVideo, 1.5);  // commenting means they cared about it
+  } catch { toast("Couldn't post your comment"); }
+  btn.disabled = false;
+});
+
+function loadScript(src) {
+  return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
+}
+async function startSharedData() {
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.projectId) return;
+  try {
+    const V = "10.12.2";
+    await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-app-compat.js`);
+    await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`);
+    firebase.initializeApp(cfg);
+    fdb = firebase.firestore();
+    fdb.collection("videos").onSnapshot(snap => {
+      snap.docChanges().forEach(ch => {
+        const d = ch.doc.data();
+        counts[ch.doc.id] = { likes: Math.max(0, d.likes || 0), dislikes: Math.max(0, d.dislikes || 0), comments: Math.max(0, d.comments || 0) };
+        paintCounts(ch.doc.id);
+      });
+    }, () => {});
+  } catch (e) { console.warn("Shared likes and comments are off:", e); fdb = null; }
+}
+
 /* ================================================================
    Links: read from links.txt (one video per line: link | caption | tags)
    ================================================================ */
@@ -470,6 +628,7 @@ function parseLinks(text) {
     library = parseLinks(text);
   } catch { library = []; }
   updatePointsChip();
+  startSharedData();
   if (!library.length) {
     feed.innerHTML = `<div class="empty"><h2>No videos yet</h2><p>Add links to <b>links.txt</b> in the GitHub repository. See the <a href="admin.html">admin page</a>.</p></div>`;
     return;

@@ -1,0 +1,32 @@
+rules_version = '2';
+// Paste these into Firebase console -> Firestore Database -> Rules, then Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // A counter may stay the same or move by one of the allowed steps.
+    function step(f, allowed) {
+      return request.resource.data.get(f, 0) == resource.data.get(f, 0)
+          || (request.resource.data.get(f, 0) - resource.data.get(f, 0)) in allowed;
+    }
+
+    // Like / dislike / comment totals per video. Anyone can read.
+    // Writes may only change the counters, by one step at a time.
+    match /videos/{videoId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['likes', 'dislikes', 'comments'])
+                    && request.resource.data.values().hasOnly([1, -1, 0]);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes', 'comments'])
+                    && step('likes', [1, -1]) && step('dislikes', [1, -1]) && step('comments', [1]);
+
+      // Comments: anyone can read and post. Nobody can edit; delete them in the console.
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['name', 'text', 'at'])
+                      && request.resource.data.name is string && request.resource.data.name.size() <= 30
+                      && request.resource.data.text is string && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 300
+                      && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

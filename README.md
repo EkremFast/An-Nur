@@ -31,3 +31,21 @@ Each viewer gets their own learning agent, saved in their browser.
 - Unseen videos come first. When everything has been seen, the feed keeps going and brings back the
   least-watched videos first ("You might have missed this").
 - Points are hidden from viewers. To show the 🧠 button (points, what it thinks you like, reset), remove `hidden` from `brainBtn` in index.html.
+
+## Likes, dislikes and comments
+- ♥ and 👎 on each video. A like is a strong "more like this" for that viewer's algorithm, a dislike a strong
+  "less like this" (and skips to the next video). Tapping again takes it back. Posting a comment also counts as interest.
+- Totals and comments are shared through Firebase (free). Until it's set up, likes and dislikes still teach each
+  viewer's algorithm, but the totals stay on their device and comments say they aren't switched on.
+- When set up, the overall like/dislike ratio also nudges what new viewers see first.
+
+### Switch on shared likes and comments (about 5 minutes)
+1. Go to https://console.firebase.google.com and create a project (Google Analytics can be off).
+2. Build → Firestore Database → Create database → choose a location → Start in **production mode**.
+3. Open the **Rules** tab, paste everything from `firestore.rules`, and click **Publish**.
+4. Project settings (gear icon) → General → Your apps → **Web** (`</>`), register an app (no hosting needed),
+   and copy the `firebaseConfig` object.
+5. Paste it into `firebase-config.js` as `window.FIREBASE_CONFIG = { ... };` and commit.
+
+The Firebase web config is meant to be public; the rules in `firestore.rules` are what protect the data.
+Delete unwanted comments in the Firebase console under Firestore → videos → (video) → comments.
