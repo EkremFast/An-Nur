@@ -1,0 +1,27 @@
+# Finds new YouTube Shorts once a day and lists them on review.html for the admin.
+# Run it any time: Actions tab -> Find videos -> Run workflow.
+name: Find videos
+on:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: find-videos
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/find-videos.mjs
+      - name: Save what it found
+        run: |
+          if git diff --quiet candidates.json 2>/dev/null && [ -z "$(git status --porcelain candidates.json)" ]; then exit 0; fi
+          git config user.name "video-finder"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add candidates.json
+          git commit -m "Found new videos to review"
+          git push

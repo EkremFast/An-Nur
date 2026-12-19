@@ -77,6 +77,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // The admin's decisions on found videos (review.html): approved, rejected or later.
+    match /review/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Alerts for the admin: comments the filter stopped, and comments people reported.
     match /flags/{id} {
       allow create: if signedIn()

@@ -120,6 +120,11 @@
 
         <div data-pane="videos" hidden>
           <div class="card">
+            <h2>Review found videos</h2>
+            <p class="mute">A finder looks for new Shorts every day, from your search words in finder.txt and the channels already in the feed. Scroll through them and approve, save for later or reject.</p>
+            <div class="row"><a class="btn" href="review.html" style="text-decoration:none">Open the review feed</a></div>
+          </div>
+          <div class="card">
             <h2>Add videos</h2>
             <p class="mute">Paste one or more links, one per line: YouTube, TikTok, Instagram, Facebook, Vimeo or a direct video file. They appear in everyone's feed straight away.</p>
             <textarea id="links" placeholder="https://www.youtube.com/shorts/...&#10;https://www.instagram.com/reel/..."></textarea>
@@ -152,6 +157,7 @@
   <section id="offline" hidden>
     <div class="card">
       <h2>Add videos through links.txt</h2>
+      <p class="mute">Or <a href="review.html">review videos the finder found</a>.</p>
       <p class="mute">Live admin sign-in turns on once Firebase is set up (see the README). Until then, write your lines here, copy them, and paste them at the bottom of links.txt on GitHub.</p>
       <textarea id="oLinks" placeholder="https://www.youtube.com/shorts/..."></textarea>
       <input id="oCaption" placeholder="Caption (optional)">

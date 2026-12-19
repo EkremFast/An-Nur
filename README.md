@@ -82,3 +82,13 @@ Then everyone signs in on their first visit, and the admin adds videos on `admin
 immediately. Videos in `links.txt` keep working alongside them.
 
 The Firebase web config is meant to be public; the rules in `firestore.rules` are what protect the data.
+
+## Finding new videos
+A finder runs on GitHub once a day (`.github/workflows/find-videos.yml`). It searches YouTube Shorts for the words in
+`finder.txt`, checks the channels of videos already in the feed for new Shorts, and saves what it found in
+`candidates.json`. Run it any time from the **Actions** tab → **Find videos** → **Run workflow**.
+
+The admin reviews them on `review.html` (linked from the admin page): a scrolling feed with **Approve**,
+**Save for later** and **Reject** (keys A, S, R on a computer). Approved videos go straight into everyone's feed.
+Before Firebase is set up, approvals are kept on that device and a button copies them as lines for `links.txt`.
+Edit `finder.txt` to change what it looks for (`search:` words and `channel:` names).
