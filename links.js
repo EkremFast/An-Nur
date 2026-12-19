@@ -63,6 +63,9 @@ const isAdminEmail = user => !!user && user.emailVerified !== false && String(us
 const checkText = (() => {
   const any = ["fuck", "shit", "bitch", "cunt", "nigger", "nigga", "faggot", "whore", "pussy", "motherfuck"]; // also inside longer words
   const words = ["ass", "asshole", "bastard", "dick", "cock", "slut", "damn", "fag", "retard", "retarded", "kike", "spic", "chink", "tranny", "wtf", "stfu", "kys", "piss", "bullshit", "twat", "wanker", "prick", "hoe"];
+  // Stand-ins for swearing ("fork you", "frick off", "what the heck") are caught too. "fork" on its own is fine.
+  const soft = "fork|forking|forkin|frick|fricking|frickin|fricken|frik|freak|freaking|freakin|fudge|fudging|eff|effing|f+|fu+|fk|fck|fu+k|phuck|phuk|screw|sod|bleep|shoot|darn|dang|heck|hell|crap|crud";
+  const reSoft = new RegExp("\\b(" + soft + ") +(you|u|ya|yu|yourself|urself|off|this|that|him|her|them|it|everyone)\\b|\\bwhat +the +(" + soft + ")\\b|\\b(fricking|frickin|fricken|freaking|freakin|effing|forking|fudging|stfu|gtfo|wtf|wth|omfg|fml|fu|fk|fck|fcking)\\b|\\bgo +to +hell\\b|\\b(son of a|piece of) +(gun|crap|trash)\\b");
   const toxic = ["kill yourself", "kill urself", "go die", "hope you die", "i hate you", "shut up", "idiot", "moron", "stupid", "dumb", "loser", "ugly", "trash person", "disgusting person"];
   const loose = w => w.split("").map(c => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "+").join("");
   const reAny = new RegExp(any.map(loose).join("|"));
@@ -76,6 +79,7 @@ const checkText = (() => {
     for (const s of [t, joined]) {
       if (reAny.test(s.replace(/ /g, "")) || reAny.test(s) || reWord.test(s)) return "swearing";
       if (reToxic.test(s)) return "toxic";
+      if (reSoft.test(s)) return "swearing";
     }
     return "";
   };

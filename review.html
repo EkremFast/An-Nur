@@ -54,6 +54,8 @@
   #toast.show { opacity: 1; }
   .aiTog { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mute); background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
   .aiTag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; background: #f59e0b; color: #1f1300; border-radius: 99px; padding: 2px 8px; margin-bottom: 6px; }
+  #tapSound { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 30px; border-radius: 22px; border: 1px solid var(--line); background: rgba(10,12,22,.6); backdrop-filter: blur(16px); font-size: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #tapSound svg.i { width: 34px; height: 34px; }
   .keys { color: var(--mute); font-size: 12px; }
   @media (max-width: 699px) { .keys { display: none; } }
 </style>
@@ -62,6 +64,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></symbol>
 </svg>
 <header>
@@ -73,6 +76,7 @@
 <main id="feed"><div class="center"><p>Loading…</p></div></main>
 <div id="bar" hidden><span id="barText"></span><button class="btn" id="barCopy">Copy lines for links.txt</button></div>
 <div id="toast"></div>
+<button id="tapSound" hidden><svg class="i"><use href="#i-vol"/></svg><b>Tap for sound</b></button>
 
 <script>
 {
@@ -126,13 +130,15 @@ function render() {
   }).join("");
   feed.scrollTop = 0;
   [...feed.children].forEach(el => io.observe(el));
+  paintTap();
 }
 // Full-volume sound. Browsers only allow it after the first tap, so until then videos play muted.
-let player = null, forcedMute = false;
+let player = null, forcedMute = !(navigator.userActivation && navigator.userActivation.hasBeenActive);
 const ytApi = new Promise(r => { window.onYouTubeIframeAPIReady = r; const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(t); });
+const paintTap = () => { $("tapSound").hidden = !forcedMute || !feed.querySelector(".slide"); };
 const firstTouch = () => {
   removeEventListener("pointerdown", firstTouch, true); removeEventListener("keydown", firstTouch, true);
-  if (forcedMute) { forcedMute = false; try { player?.unMute(); player?.setVolume(100); player?.playVideo(); } catch {} }
+  if (forcedMute) { forcedMute = false; paintTap(); try { player?.unMute(); player?.setVolume(100); player?.playVideo(); } catch {} }
 };
 addEventListener("pointerdown", firstTouch, true); addEventListener("keydown", firstTouch, true);
 const io = new IntersectionObserver(es => es.forEach(e => {
@@ -149,14 +155,14 @@ const io = new IntersectionObserver(es => es.forEach(e => {
       f.prepend(el);
       ytApi.then(() => {
         if (!el.isConnected) return;
-        const p = new YT.Player(el, { events: { onReady: () => {
+        const p = new YT.Player(el, { events: { onStateChange: e => { if (e.data === YT.PlayerState.ENDED) { p.seekTo(0, true); p.playVideo(); } }, onReady: () => {
           player = p;
           if (!forcedMute) { p.unMute(); p.setVolume(100); }
           p.playVideo();
           setTimeout(() => {
             if (player !== p || !el.isConnected) return;
             const st = p.getPlayerState();
-            if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { forcedMute = true; p.mute(); p.playVideo(); toast("Tap anywhere for sound"); }
+            if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { if (!p.isMuted()) { forcedMute = true; p.mute(); } p.playVideo(); paintTap(); }
           }, 900);
         } } });
       });

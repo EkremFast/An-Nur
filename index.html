@@ -153,6 +153,14 @@
   .cnote { padding: 14px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--mute); font-size: 14px; text-align: center; }
   .cnote .btn { margin-top: 8px; width: 100%; }
 
+  #liked .sheet { max-height: 80dvh; display: flex; flex-direction: column; }
+  #likedGrid { overflow-y: auto; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lk { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #11131c center / cover; cursor: pointer; padding: 0; text-align: left; }
+  .lk span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 7px; font-size: 12px; font-weight: 600; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: #fff; }
+  .lk i { position: absolute; left: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  #likedGrid .cmuted { grid-column: 1 / -1; }
+  #tapSound { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 30px; border-radius: 22px; border: 1px solid var(--line); background: rgba(10,12,22,.6); backdrop-filter: blur(16px); color: var(--ink); cursor: pointer; font-size: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #tapSound svg.i { width: 34px; height: 34px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -184,12 +192,14 @@
     <a id="alertsBtn" class="chip" href="admin.html#alerts" title="Comments waiting for you to check" hidden><svg class="i"><use href="#i-bell"/></svg><span id="alertsN">0</span></a>
     <button id="ambBtn" class="chip" title="Ambient sound"><svg class="i"><use href="#i-waves"/></svg></button>
     <button id="soundBtn" class="chip" title="Video sound"><svg class="i"><use href="#i-mute"/></svg><span class="lbl">Sound off</span></button>
+    <button id="likedBtn" class="chip" title="Videos you liked"><svg class="i"><use href="#i-heart"/></svg><span class="lbl">Liked</span></button>
     <button id="settingsBtn" class="chip" title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
   </div>
 </header>
 <main id="feed"></main>
 <div class="nav"><button id="up" title="Previous"><svg class="i"><use href="#i-up"/></svg></button><button id="down" title="Next"><svg class="i"><use href="#i-dn"/></svg></button></div>
 <div id="toast"></div>
+<button id="tapSound" hidden><svg class="i"><use href="#i-vol"/></svg><b>Tap for sound</b></button>
 
 <div id="comments" class="sheet-bg"><div class="sheet">
   <div class="top"><b id="cTitle">Comments</b><button id="cClose" class="icon-btn" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
@@ -217,6 +227,11 @@
     <button id="setSignedOut" class="btn" hidden>Sign in with Google</button>
     <p id="setNoFirebase" class="label" hidden>Accounts and comments turn on once Firebase is set up.</p>
   </div>
+</div></div>
+
+<div id="liked" class="sheet-bg"><div class="sheet">
+  <div class="top"><b>Liked videos</b><button class="icon-btn close-sheet" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div id="likedGrid"></div>
 </div></div>
 
 <div id="adminSheet" class="sheet-bg"><div class="sheet">
@@ -267,7 +282,9 @@ let library = [];          // every video the admins added
 let queue = [];            // what this viewer is scrolling through (grows forever)
 let current = -1;
 let sound = (() => { try { return localStorage.getItem("annur-sound") !== "0"; } catch { return true; } })(); // sound on unless they turned it off
-let forcedMute = false; // the browser blocked sound before the first tap
+// Browsers only allow sound after the visitor has tapped the page. Until then videos play
+// muted (so they always start) and a "Tap for sound" screen asks for that one tap.
+let forcedMute = sound && !(navigator.userActivation && navigator.userActivation.hasBeenActive);
 
 function embedUrl(it, play = true) {
   const mute = sound && !forcedMute ? 0 : 1;
@@ -327,8 +344,10 @@ function ytApply(slide, play) {
   slide._chk = setTimeout(() => {
     if (+slide.dataset.i !== current || !slide._yt?.getPlayerState) return;
     const st = slide._yt.getPlayerState();
-    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING && !p.isMuted()) {
-      forcedMute = true; paintSound(); p.mute(); p.playVideo();
+    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+      if (!p.isMuted()) { forcedMute = true; paintSound(); p.mute(); }
+      p.playVideo();
+      setTimeout(() => { if (+slide.dataset.i === current && slide._yt?.getPlayerState && slide._yt.getPlayerState() !== YT.PlayerState.PLAYING) slide._yt.playVideo(); }, 1500);
     }
   }, 900);
 }
@@ -360,7 +379,7 @@ function mount(i, play = true) {
               const f = slide._yt.getIframe(); f.classList.add("player", "ready"); slide.dataset.ready = "1";
             }
             // keep the visible one playing; YouTube sometimes stops at the end instead of looping
-            if (e.data === YT.PlayerState.ENDED && +slide.dataset.i === current) slide._yt.playVideo();
+            if (e.data === YT.PlayerState.ENDED && +slide.dataset.i === current) { slide._yt.seekTo(0, true); slide._yt.playVideo(); }
           },
         },
       });
@@ -654,12 +673,13 @@ document.getElementById("brain").onclick = e => { if (e.target.id === "brain") e
 const soundBtn = document.getElementById("soundBtn");
 function paintSound() {
   const on = sound && !forcedMute;
+  document.getElementById("tapSound").hidden = !forcedMute;
   soundBtn.innerHTML = `<svg class="i"><use href="#i-${on ? "vol" : "mute"}"/></svg><span class="lbl">${on ? "Sound on" : sound ? "Tap for sound" : "Sound off"}</span>`;
   soundBtn.classList.toggle("on", on);
 }
 function applySound() {
   const slide = feed.children[current], el = slide?.querySelector(".player");
-  if (!slide) return;
+  if (!slide || !document.getElementById("gate").hidden || slide.dataset.gone) return;
   if (queue[current]?.platform === "youtube") ytApply(slide, true);
   else if (el?.tagName === "VIDEO") el.muted = !(sound && !forcedMute);
   else if (queue[current]?.platform !== "instagram") { unmount(current); mount(current); }
@@ -694,6 +714,8 @@ paintMood();
 document.getElementById("up").onclick = () => go(-1);
 document.getElementById("down").onclick = () => go(1);
 document.addEventListener("keydown", e => {
+  // Typing in a comment, name or search box must never scroll the feed.
+  if (e.target.closest?.("input, textarea, select, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); go(1); }
   if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); go(-1); }
 });
@@ -758,6 +780,7 @@ function react(slide, v, value) {
   const dl = (after === 1) - (before === 1), dd = (after === -1) - (before === -1);
   c.likes = Math.max(0, (c.likes || 0) + dl); c.dislikes = Math.max(0, (c.dislikes || 0) + dd);
   paintCounts(v.id);
+  if (dl) syncLike(v.id, after === 1);
   if (fdb && (dl || dd)) {
     const inc = firebase.firestore.FieldValue.increment;
     const upd = {}; if (dl) upd.likes = inc(dl); if (dd) upd.dislikes = inc(dd);
@@ -822,6 +845,45 @@ $("setNameForm").addEventListener("submit", async e => {
   const r = await saveName($("setName").value);
   toast(r || "Name saved");
 });
+
+/* ---------- Liked videos ---------- */
+function openLiked() {
+  const ids = Object.keys(reactions).filter(id => reactions[id] === 1);
+  const vids = ids.map(id => library.find(v => v.id === id)).filter(v => v && visible(v)).reverse();
+  $("likedGrid").innerHTML = !vids.length ? `<div class="cmuted">Videos you like show up here. Tap the heart on any video.</div>` :
+    vids.map(v => {
+      const p = PLATFORM[v.platform] || PLATFORM.video;
+      const img = v.platform === "youtube" ? `background-image:url('https://i.ytimg.com/vi/${esc(v.embedId)}/hqdefault.jpg')` : "";
+      return `<button class="lk" data-id="${esc(v.id)}" style="${img};--c:${p.color}" title="Watch"><i></i><span>${esc(v.caption || p.label)}</span></button>`;
+    }).join("");
+  $("liked").classList.add("open");
+}
+$("likedBtn").onclick = openLiked;
+$("liked").addEventListener("click", e => {
+  if (e.target.id === "liked" || e.target.closest(".close-sheet")) return e.currentTarget.classList.remove("open");
+  const b = e.target.closest(".lk"); if (!b) return;
+  const v = library.find(x => x.id === b.dataset.id); if (!v) return;
+  $("liked").classList.remove("open");
+  appendSlide(v, "From your likes");
+  feed.lastElementChild.scrollIntoView({ behavior: "smooth" });
+});
+// Likes follow the account, so they show on every device someone signs in on.
+function syncLike(id, liked) {
+  if (!fdb || !me.user) return;
+  const ref = fdb.collection("users").doc(me.user.uid).collection("likes").doc(id);
+  (liked ? ref.set({ at: firebase.firestore.FieldValue.serverTimestamp() }) : ref.delete()).catch(() => {});
+}
+async function loadLikes() {
+  if (!fdb || !me.user) return;
+  try {
+    const snap = await fdb.collection("users").doc(me.user.uid).collection("likes").get();
+    let changed = false;
+    snap.docs.forEach(d => { if (!reactions[d.id]) { reactions[d.id] = 1; changed = true; } });
+    // likes made on this device before signing in go up to the account
+    Object.keys(reactions).filter(id => reactions[id] === 1 && !snap.docs.some(d => d.id === id)).forEach(id => syncLike(id, true));
+    if (changed) { try { localStorage.setItem("annur-reactions", JSON.stringify(reactions)); } catch {} Object.keys(reactions).forEach(paintCounts); }
+  } catch {}
+}
 
 /* ---------- Confirm screen ---------- */
 function confirmBox(title, text, ok = "Confirm") {
@@ -1036,6 +1098,7 @@ async function startSharedData() {
       if (!user) { showGate("google"); paintCommentForm(); return; }
       try { const p = await fdb.collection("users").doc(user.uid).get(); me.profile = p.exists ? p.data() : null; } catch {}
       if (!me.profile) showGate("name"); else hideGate();
+      loadLikes();
       unsubAdmin.push(fdb.collection("bans").doc(user.uid).onSnapshot(d => {
         me.banUntil = d.exists && d.data().until ? d.data().until.toMillis() : 0; paintCommentForm();
       }, () => {}));
