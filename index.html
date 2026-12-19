@@ -288,7 +288,7 @@ let current = -1;
 let sound = (() => { try { return localStorage.getItem("annur-sound") !== "0"; } catch { return true; } })(); // sound on unless they turned it off
 // Browsers only allow sound after the visitor has tapped the page. Until then videos play
 // muted (so they always start) and a "Tap for sound" screen asks for that one tap.
-let forcedMute = sound && !(navigator.userActivation && navigator.userActivation.hasBeenActive);
+let forcedMute = false; // set when the browser blocks sound; videos then play muted until the first tap
 
 function embedUrl(it, play = true) {
   const mute = sound && !forcedMute ? 0 : 1;
@@ -418,7 +418,7 @@ function mount(i, play = true) {
     const rp = document.createElement("button");
     rp.className = "igReplay"; rp.hidden = true; rp.title = "Back to the start";
     rp.innerHTML = `<svg class="i"><use href="#i-replay"/></svg><span>Replay</span>`;
-    rp.addEventListener("click", e => { e.stopPropagation(); igReset(slide); });
+    rp.addEventListener("click", e => { e.stopPropagation(); learnIgLength(slide); igReset(slide); });
     el.appendChild(rp);
     slide.querySelector(".poster").after(el);
     slide.dataset.mounted = play ? "playing" : "preloaded";
@@ -441,6 +441,23 @@ function mount(i, play = true) {
 // Measured from Instagram's embed: a 54px header, then the media in a 4:5 box
 // (reels sit in it as a 9:16 video with black bars), then the likes bar.
 const IG_HEADER = 54, IG_BOX = 1.25;
+// Reel lengths. Instagram won't tell other sites how long a reel is, so the site learns it:
+// the first time anyone taps Replay, the time since they pressed play is saved (the shortest
+// report wins). From then on, that reel goes back to the start by itself for everyone.
+const igLengths = {};
+function igLength(id) {
+  const a = (window.AI_AUTO || {})[id]?.duration, b = igLengths[id];
+  return Math.min(a > 0 ? a : Infinity, b > 0 ? b : Infinity);
+}
+function learnIgLength(slide) {
+  const v = queue[+slide.dataset.i];
+  if (!v || !slide._igStart) return;
+  const secs = Math.round((performance.now() - slide._igStart) / 100) / 10;
+  slide._igStart = 0;
+  if (secs < 3 || secs > 600 || secs >= igLength(v.id)) return;
+  igLengths[v.id] = secs;
+  if (fdb) fdb.collection("lengths").doc(v.id).set({ s: secs }).catch(() => {});
+}
 function igReset(slide) {
   const f = slide.querySelector(".player.ig iframe"); if (!f) return;
   clearTimeout(slide._igEnd);
@@ -455,9 +472,10 @@ addEventListener("blur", () => setTimeout(() => {
   const f = slide?.querySelector(".player.ig iframe");
   if (!f || document.activeElement !== f) return;
   slide.querySelector(".igReplay").hidden = false;
-  const dur = (window.AI_AUTO || {})[queue[current]?.id]?.duration;
+  slide._igStart = performance.now();
+  const dur = igLength(queue[current]?.id);
   clearTimeout(slide._igEnd);
-  if (dur > 0) slide._igEnd = setTimeout(() => { if (feed.children[current] === slide) igReset(slide); }, (dur + 0.8) * 1000);
+  if (dur < Infinity) slide._igEnd = setTimeout(() => { if (feed.children[current] === slide) igReset(slide); }, (dur + 0.8) * 1000);
 }, 0));
 
 function fitIg(box) {
@@ -1114,6 +1132,7 @@ async function startSharedData() {
       }).filter(Boolean);
       rebuildLibrary();
     }, e => console.warn("Admin videos unavailable:", e));
+    fdb.collection("lengths").onSnapshot(snap => { snap.docs.forEach(d => { igLengths[d.id] = d.data().s; }); }, () => {});
     // Blocked and AI marks
     fdb.collection("marks").onSnapshot(snap => {
       marks = {}; snap.docs.forEach(d => { marks[d.id] = d.data(); });

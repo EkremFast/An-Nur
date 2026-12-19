@@ -133,7 +133,7 @@ function render() {
   paintTap();
 }
 // Full-volume sound. Browsers only allow it after the first tap, so until then videos play muted.
-let player = null, forcedMute = !(navigator.userActivation && navigator.userActivation.hasBeenActive);
+let player = null, forcedMute = false; // try with sound first; muted only if the browser blocks it
 const ytApi = new Promise(r => { window.onYouTubeIframeAPIReady = r; const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(t); });
 const paintTap = () => { $("tapSound").hidden = !forcedMute || !feed.querySelector(".slide"); };
 const firstTouch = () => {
