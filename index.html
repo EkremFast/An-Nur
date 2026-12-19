@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.google.com">
+<link rel="preconnect" href="https://www.tiktok.com">
 <title>An-Nur</title>
 <meta name="description" content="Swipe through videos picked for you">
 <style>
@@ -15,7 +19,8 @@
   .slide { position: relative; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: flex; justify-content: center; align-items: center; }
   .frame { position: relative; height: 100%; width: 100%; max-width: calc(100dvh * 9 / 16); background: #111; overflow: hidden; }
   @media (min-width: 700px) { .frame { border-radius: 14px; height: calc(100% - 24px); } }
-  .frame iframe, .frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .frame iframe, .frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity .25s; }
+  .frame .player.ready, .frame div.player { opacity: 1; }
   .poster { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(0px); display: flex; align-items: center; justify-content: center; }
   .poster .ph { font-size: 15px; opacity: .7; text-align: center; padding: 20px; }
   .spinner { width: 38px; height: 38px; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin 0.9s linear infinite; }
@@ -87,10 +92,10 @@ let queue = [];            // what this viewer is scrolling through (grows forev
 let current = -1;
 let sound = false;
 
-function embedUrl(it) {
+function embedUrl(it, play = true) {
   const mute = sound ? 0 : 1;
   switch (it.platform) {
-    case "youtube":   return `https://www.youtube.com/embed/${it.embedId}?autoplay=1&mute=${mute}&playsinline=1&loop=1&playlist=${it.embedId}&rel=0&modestbranding=1`;
+    case "youtube":   return `https://www.youtube.com/embed/${it.embedId}?autoplay=${play ? 1 : 0}&mute=${mute}&playsinline=1&loop=1&playlist=${it.embedId}&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
     case "tiktok":    return `https://www.tiktok.com/player/v1/${it.embedId}?autoplay=1&loop=1&music_info=1&description=1&rel=0`;
     case "instagram": return `https://www.instagram.com/${it.kind || "reel"}/${it.embedId}/embed/`;
     case "facebook":  return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(it.embedId)}&show_text=false&autoplay=true&mute=${mute}`;
@@ -120,7 +125,18 @@ function appendSlide(it, note) {
   io.observe(el);
 }
 
-function mount(i) {
+// Only YouTube and plain video files can be loaded ahead of time without playing.
+const canPreload = it => it.platform === "youtube" || it.platform === "video";
+
+// Send a command to a YouTube player (needs enablejsapi=1)
+function yt(el, func, args = []) {
+  try {
+    el.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*");
+    el.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+  } catch {}
+}
+
+function mount(i, play = true) {
   const slide = feed.children[i];
   if (!slide || slide.dataset.mounted) return;
   const it = queue[i];
@@ -131,18 +147,24 @@ function mount(i) {
     el.innerHTML = `<div style="opacity:.8">This link can't play inside the feed.</div><a href="${esc(it.url)}" target="_blank" rel="noopener" style="background:#fff;color:#000;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Open video ↗</a>`;
   } else if (it.platform === "video") {
     el = document.createElement("video");
-    Object.assign(el, { src: it.embedId, autoplay: true, loop: true, playsInline: true, muted: !sound });
+    Object.assign(el, { src: it.embedId, autoplay: play, loop: true, playsInline: true, muted: !sound, preload: "auto" });
     el.addEventListener("click", () => el.paused ? el.play() : el.pause());
+    el.addEventListener("loadeddata", () => el.classList.add("ready"));
   } else {
     el = document.createElement("iframe");
-    el.src = embedUrl(it);
+    el.src = embedUrl(it, play);
     el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write";
     el.allowFullscreen = true;
     el.referrerPolicy = "strict-origin-when-cross-origin";
+    el.addEventListener("load", () => {
+      el.classList.add("ready");
+      if (+slide.dataset.i === current && it.platform === "youtube") { yt(el, sound ? "unMute" : "mute"); yt(el, "playVideo"); }
+    });
   }
   el.className = "player";
-  slide.querySelector(".frame").prepend(el);
-  slide.dataset.mounted = "1";
+  // The player goes on top of the loading picture, and fades in once it has loaded.
+  slide.querySelector(".poster").after(el);
+  slide.dataset.mounted = play ? "playing" : "preloaded";
 }
 function unmount(i) {
   const slide = feed.children[i];
@@ -150,20 +172,43 @@ function unmount(i) {
   slide.querySelector(".player")?.remove();
   delete slide.dataset.mounted;
 }
+function startPlaying(i) {
+  const slide = feed.children[i], el = slide?.querySelector(".player");
+  if (!el) return mount(i, true);
+  slide.dataset.mounted = "playing";
+  if (el.tagName === "VIDEO") { el.muted = !sound; el.play().catch(() => {}); return; }
+  if (queue[i].platform === "youtube") {
+    // retry a few times in case the player is still starting up
+    [0, 250, 800, 1600].forEach(t => setTimeout(() => {
+      if (current !== i) return;
+      yt(el, sound ? "unMute" : "mute"); yt(el, "playVideo");
+    }, t));
+  }
+}
+function stopPlaying(i) {
+  const slide = feed.children[i], el = slide?.querySelector(".player");
+  if (!el) return;
+  if (el.tagName === "VIDEO") { el.pause(); slide.dataset.mounted = "preloaded"; return; }
+  if (queue[i].platform === "youtube") { yt(el, "pauseVideo"); slide.dataset.mounted = "preloaded"; return; }
+  unmount(i); // other platforms can't be paused from outside, so remove them
+}
 
 function setCurrent(i) {
   if (i === current) return;
   endWatch();
   const prev = current;
   current = i;
-  if (prev >= 0) unmount(prev);           // only the visible video plays
-  mount(i);
+  if (prev >= 0) stopPlaying(prev);        // only the visible video plays
+  startPlaying(i);
   startWatch(queue[i]);
   // Keep the feed endless: always have a few videos picked ahead.
   while (queue.length - i < 3 && library.length) {
     const pick = agent.pickNext();
     appendSlide(pick.video, pick.note);
   }
+  // Load the next video ahead of time so it starts instantly; free the ones far away.
+  if (queue[i + 1] && canPreload(queue[i + 1])) mount(i + 1, false);
+  [...feed.children].forEach((_, j) => { if (Math.abs(j - i) > 1) unmount(j); });
 }
 
 const io = new IntersectionObserver(entries => {
@@ -339,7 +384,10 @@ document.getElementById("soundBtn").onclick = e => {
   sound = !sound;
   e.currentTarget.textContent = sound ? "🔊" : "🔇 Tap for sound";
   e.currentTarget.classList.toggle("on", sound);
-  unmount(current); mount(current);
+  const el = feed.children[current]?.querySelector(".player");
+  if (el && queue[current].platform === "youtube") { yt(el, sound ? "unMute" : "mute"); yt(el, "playVideo"); }
+  else if (el?.tagName === "VIDEO") el.muted = !sound;
+  else { unmount(current); mount(current); }
 };
 document.getElementById("up").onclick = () => go(-1);
 document.getElementById("down").onclick = () => go(1);
