@@ -54,8 +54,6 @@
   #toast.show { opacity: 1; }
   .aiTog { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mute); background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
   .aiTag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; background: #f59e0b; color: #1f1300; border-radius: 99px; padding: 2px 8px; margin-bottom: 6px; }
-  #tapSound { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 30px; border-radius: 22px; border: 1px solid var(--line); background: rgba(10,12,22,.6); backdrop-filter: blur(16px); font-size: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  #tapSound svg.i { width: 34px; height: 34px; }
   .keys { color: var(--mute); font-size: 12px; }
   @media (max-width: 699px) { .keys { display: none; } }
 </style>
@@ -76,7 +74,6 @@
 <main id="feed"><div class="center"><p>Loading…</p></div></main>
 <div id="bar" hidden><span id="barText"></span><button class="btn" id="barCopy">Copy lines for links.txt</button></div>
 <div id="toast"></div>
-<button id="tapSound" hidden><svg class="i"><use href="#i-vol"/></svg><b>Tap for sound</b></button>
 
 <script>
 {
@@ -135,12 +132,15 @@ function render() {
 // Full-volume sound. Browsers only allow it after the first tap, so until then videos play muted.
 let player = null, forcedMute = false; // try with sound first; muted only if the browser blocks it
 const ytApi = new Promise(r => { window.onYouTubeIframeAPIReady = r; const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(t); });
-const paintTap = () => { $("tapSound").hidden = !forcedMute || !feed.querySelector(".slide"); };
-const firstTouch = () => {
-  removeEventListener("pointerdown", firstTouch, true); removeEventListener("keydown", firstTouch, true);
-  if (forcedMute) { forcedMute = false; paintTap(); try { player?.unMute(); player?.setVolume(100); player?.playVideo(); } catch {} }
-};
-addEventListener("pointerdown", firstTouch, true); addEventListener("keydown", firstTouch, true);
+const paintTap = () => {};
+// Sound turns on by itself as soon as the browser allows it (any tap, key, swipe or scroll).
+function autoUnmute(e) {
+  if (!forcedMute) return;
+  if (navigator.userActivation ? !navigator.userActivation.hasBeenActive : !(e && /^(pointerdown|keydown|touchend|click)$/.test(e.type))) return;
+  forcedMute = false; try { player?.unMute(); player?.setVolume(100); player?.playVideo(); } catch {}
+}
+["pointerdown", "pointerup", "keydown", "touchend", "click", "wheel"].forEach(t => addEventListener(t, autoUnmute, { capture: true, passive: true }));
+feed.addEventListener("scroll", autoUnmute, { passive: true });
 const io = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting || e.intersectionRatio < .6) return;
   const i = +e.target.dataset.i; if (i === current) return;

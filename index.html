@@ -161,9 +161,6 @@
   .lk span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 7px; font-size: 12px; font-weight: 600; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: #fff; }
   .lk i { position: absolute; left: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
   #likedGrid .cmuted { grid-column: 1 / -1; }
-  #tapSound { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 30px; border-radius: 22px; border: 1px solid var(--line); background: rgba(10,12,22,.6); backdrop-filter: blur(16px); color: var(--ink); cursor: pointer; font-size: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  #tapSound svg.i { width: 34px; height: 34px; }
-  body.on-ig #tapSound { display: none; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -203,7 +200,6 @@
 <main id="feed"></main>
 <div class="nav"><button id="up" title="Previous"><svg class="i"><use href="#i-up"/></svg></button><button id="down" title="Next"><svg class="i"><use href="#i-dn"/></svg></button></div>
 <div id="toast"></div>
-<button id="tapSound" hidden><svg class="i"><use href="#i-vol"/></svg><b>Tap for sound</b></button>
 
 <div id="comments" class="sheet-bg"><div class="sheet">
   <div class="top"><b id="cTitle">Comments</b><button id="cClose" class="icon-btn" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
@@ -524,6 +520,7 @@ function setCurrent(i) {
   const prev = current;
   current = i;
   if (prev >= 0) stopPlaying(prev);        // only the visible video plays
+  autoUnmute();
   if (!feed.children[i]?.dataset.gone && $("gate").hidden) startPlaying(i);
   startWatch(queue[i]);
   // Keep the feed endless: always have a few videos picked ahead.
@@ -728,7 +725,6 @@ document.getElementById("brain").onclick = e => { if (e.target.id === "brain") e
 const soundBtn = document.getElementById("soundBtn");
 function paintSound() {
   const on = sound && !forcedMute;
-  document.getElementById("tapSound").hidden = !forcedMute;
   soundBtn.innerHTML = `<svg class="i"><use href="#i-${on ? "vol" : "mute"}"/></svg><span class="lbl">${on ? "Sound on" : sound ? "Tap for sound" : "Sound off"}</span>`;
   soundBtn.classList.toggle("on", on);
 }
@@ -745,13 +741,15 @@ soundBtn.onclick = e => {
   try { localStorage.setItem("annur-sound", sound ? "1" : "0"); } catch {}
   paintSound(); applySound();
 };
-// The first tap or key press anywhere lets the browser play sound.
-const firstTouch = e => {
-  if (e.target.closest?.("#soundBtn")) return; // the sound button handles its own tap
-  removeEventListener("pointerdown", firstTouch, true); removeEventListener("keydown", firstTouch, true);
-  if (forcedMute) { forcedMute = false; paintSound(); applySound(); }
-};
-addEventListener("pointerdown", firstTouch, true); addEventListener("keydown", firstTouch, true);
+// Sound turns on by itself as soon as the browser allows it: on any tap, key, swipe, scroll
+// or when the next video comes up. No button to press.
+const canSound = e => (navigator.userActivation ? navigator.userActivation.hasBeenActive : !!e && /^(pointerdown|keydown|touchend|click)$/.test(e.type));
+function autoUnmute(e) {
+  if (!forcedMute || !sound || e?.target?.closest?.("#soundBtn") || !canSound(e)) return;
+  forcedMute = false; paintSound(); applySound();
+}
+["pointerdown", "pointerup", "keydown", "touchend", "click", "wheel"].forEach(t => addEventListener(t, autoUnmute, { capture: true, passive: true }));
+feed.addEventListener("scroll", autoUnmute, { passive: true });
 paintSound();
 
 /* ================================================================
