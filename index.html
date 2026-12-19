@@ -107,6 +107,52 @@
   .btn:disabled { opacity: .5; }
   .cmuted { color: var(--mute); font-size: 14px; padding: 24px 0; text-align: center; }
 
+  /* Instagram: only the video shows, header and likes bar are cropped off */
+  .frame .player.ig { position: absolute; inset: 0; overflow: hidden; opacity: 1; }
+  .frame .player.ig iframe { inset: auto; left: 0; top: 0; transform-origin: 0 0; max-width: none; }
+  .frame .player.ig iframe.ready { opacity: 1; }
+  .gone { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(5,6,11,.92); backdrop-filter: blur(20px); text-align: center; }
+  .gone div { font-family: "Instrument Serif", Georgia, serif; font-size: 30px; } .gone span { color: var(--mute); font-size: 14px; }
+  .slide[data-gone] .side { display: none; }
+  .admin-only { display: none !important; }
+  body.is-admin .admin-only { display: flex !important; }
+  .side button.mod { border-color: rgba(252,165,165,.4); color: #fecaca; }
+  #alertsBtn { background: #b91c1c; border-color: transparent; color: #fff; text-decoration: none; }
+
+  /* join screen */
+  #gate { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(4,6,14,.55); backdrop-filter: blur(22px) saturate(1.2); }
+  .gcard { width: 100%; max-width: 380px; background: var(--sheet); border: 1px solid var(--line); border-radius: 24px; padding: 30px 26px 24px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .gcard .logo { font-size: 46px; }
+  .gcard p { color: var(--mute); margin: 10px 0 20px; }
+  .gcard .btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .gcard .field { width: 100%; margin-bottom: 10px; text-align: center; }
+  .gmsg { color: #fca5a5; font-size: 14px; min-height: 20px; margin-top: 10px; }
+  .gsmall { font-size: 12px; color: var(--mute); margin-top: 14px; }
+
+  /* settings, admin sheet, confirm */
+  .pad { padding: 16px 18px max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.03); cursor: pointer; }
+  .opt small { display: block; color: var(--mute); font-size: 13px; }
+  .switch { position: relative; width: 46px; height: 28px; flex: none; }
+  .switch input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .switch i { position: absolute; inset: 0; border-radius: 99px; background: rgba(255,255,255,.18); transition: background .2s; }
+  .switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch input:checked + i { background: var(--accent); } .switch input:checked + i::after { transform: translateX(18px); }
+  .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ghost { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 12px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+  .danger { background: #dc2626; color: #fff; }
+  .row2 { display: flex; gap: 8px; } .row2 > * { flex: 1; }
+  .label { font-size: 13px; color: var(--mute); }
+  #confirm { z-index: 60; align-items: center; padding: 20px; }
+  #confirm .sheet { border-radius: 22px; border-bottom: 1px solid var(--line); max-width: 380px; padding: 22px; }
+  #confirm h3 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 28px; }
+  #confirm p { color: var(--mute); margin: 8px 0 18px; overflow-wrap: anywhere; }
+  .ctools { display: flex; gap: 14px; margin-top: 4px; }
+  .ctool { border: 0; background: none; color: var(--mute); font-size: 12px; cursor: pointer; padding: 4px 0; text-decoration: none; }
+  .ctool:hover { color: var(--ink); } .ctool.del { color: #fca5a5; }
+  .cnote { padding: 14px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--mute); font-size: 14px; text-align: center; }
+  .cnote .btn { margin-top: 8px; width: 100%; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -125,6 +171,9 @@
   <symbol id="i-mood" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17"/><path d="M12 3.5c3 2.5 3 14.5 0 17" opacity=".5"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
   <symbol id="i-dn" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19.5 6v5.5c0 4.5-3.2 7.8-7.5 9-4.3-1.2-7.5-4.5-7.5-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 
@@ -132,8 +181,10 @@
   <div class="logo" id="title">An-<em>Nur</em></div>
   <div class="tools">
     <button id="brainBtn" class="chip" title="Your For You algorithm" hidden>0</button><!-- points are hidden from viewers; remove "hidden" to show them -->
+    <a id="alertsBtn" class="chip" href="admin.html#alerts" title="Comments waiting for you to check" hidden><svg class="i"><use href="#i-bell"/></svg><span id="alertsN">0</span></a>
     <button id="ambBtn" class="chip" title="Ambient sound"><svg class="i"><use href="#i-waves"/></svg></button>
     <button id="soundBtn" class="chip" title="Video sound"><svg class="i"><use href="#i-mute"/></svg><span class="lbl">Sound off</span></button>
+    <button id="settingsBtn" class="chip" title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
   </div>
 </header>
 <main id="feed"></main>
@@ -143,10 +194,55 @@
 <div id="comments" class="sheet-bg"><div class="sheet">
   <div class="top"><b id="cTitle">Comments</b><button id="cClose" class="icon-btn" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div id="cList"></div>
-  <form id="cForm">
-    <input id="cName" class="field" maxlength="30" placeholder="Your name" autocomplete="nickname">
+  <div id="cSignedOut" class="cnote" hidden>Sign in to join the conversation.<button id="cSignIn" class="btn">Sign in with Google</button></div>
+  <div id="cBanned" class="cnote" hidden></div>
+  <form id="cForm" hidden>
+    <span id="cAs" class="label"></span>
     <div class="row"><input id="cText" class="field" maxlength="300" placeholder="Add a comment" autocomplete="off"><button id="cSend" class="btn">Post</button></div>
   </form>
+</div></div>
+
+<div id="settings" class="sheet-bg"><div class="sheet">
+  <div class="top"><b>Settings</b><button class="icon-btn close-sheet" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="pad">
+    <label class="opt"><span>Hide AI videos<small>Videos made with AI won't show up for you</small></span><span class="switch"><input type="checkbox" id="setAi"><i></i></span></label>
+    <div id="setAccount" hidden>
+      <form id="setNameForm" style="display:flex;flex-direction:column;gap:8px">
+        <span class="label">Your name, shown on your comments</span>
+        <div class="row2"><input id="setName" class="field" maxlength="24" autocomplete="nickname" style="flex:2"><button class="btn">Save</button></div>
+      </form>
+      <p class="label" style="margin-top:10px">Signed in as <span id="setEmail"></span></p>
+      <div class="row2" style="margin-top:10px"><a id="setAdmin" class="ghost" href="admin.html" hidden>Admin page</a><button id="setOut" class="ghost">Sign out</button></div>
+    </div>
+    <button id="setSignedOut" class="btn" hidden>Sign in with Google</button>
+    <p id="setNoFirebase" class="label" hidden>Accounts and comments turn on once Firebase is set up.</p>
+  </div>
+</div></div>
+
+<div id="adminSheet" class="sheet-bg"><div class="sheet">
+  <div class="top"><b>Admin</b><button class="icon-btn close-sheet" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="pad">
+    <span id="aTitle" class="label"></span>
+    <button id="aAi" class="ghost">Mark as AI video</button>
+    <button id="aBlock" class="btn danger">Block this video</button>
+    <a class="ghost" href="admin.html">Open admin page</a>
+  </div>
+</div></div>
+
+<div id="confirm" class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <h3 id="cfTitle"></h3><p id="cfText"></p>
+  <div class="row2"><button id="cfNo" class="ghost">Cancel</button><button id="cfOk" class="btn danger"></button></div>
+</div></div>
+
+<div id="gate" hidden><div class="gcard">
+  <div class="logo">An-<em>Nur</em></div>
+  <div id="gGoogle"><p>Sign in with your Google account to join. You'll pick a name for your comments next.</p>
+    <button id="gGoogleBtn" class="btn">Continue with Google</button>
+    <div class="gsmall">We only use your email to keep your account and name.</div></div>
+  <form id="gName" hidden><p>Pick a name. People will see it on your comments.</p>
+    <input id="gNameIn" class="field" maxlength="24" placeholder="Your name" autocomplete="nickname">
+    <button id="gNameBtn" class="btn">Start watching</button></form>
+  <div id="gMsg" class="gmsg"></div>
 </div></div>
 
 <div id="brain" class="sheet-bg"><div class="sheet" id="brainSheet" style="padding:20px;max-height:75dvh;overflow-y:auto"></div></div>
@@ -203,6 +299,7 @@ function appendSlide(it, note) {
       <button class="comment" title="Comments"><svg class="i"><use href="#i-chat"/></svg></button><span class="count comment-n">${fmt(counts[it.id]?.comments)}</span>
       <a class="open" href="${esc(it.url)}" target="_blank" rel="noopener" title="Open on ${p.label}"><svg class="i"><use href="#i-out"/></svg></a>
       <button class="share" title="Share"><svg class="i"><use href="#i-share"/></svg></button>
+      <button class="admin-only mod" title="Admin: block or mark as AI"><svg class="i"><use href="#i-shield"/></svg></button>
     </div>`;
   feed.appendChild(el);
   io.observe(el);
@@ -268,6 +365,23 @@ function mount(i, play = true) {
     Object.assign(el, { src: it.embedId, autoplay: play, loop: true, playsInline: true, muted: !sound, preload: "auto" });
     el.addEventListener("click", () => el.paused ? el.play() : el.pause());
     el.addEventListener("loadeddata", () => { el.classList.add("ready"); slide.dataset.ready = "1"; });
+  } else if (it.platform === "instagram") {
+    // Instagram's embed has a profile header on top and likes/comments below the video.
+    // Show only the video: the embed sits inside a clipping box, scaled and shifted.
+    el = document.createElement("div");
+    el.className = "player ig";
+    const f = document.createElement("iframe");
+    f.src = embedUrl(it, play);
+    f.dataset.kind = it.kind || "reel";
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write";
+    f.scrolling = "no";
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    f.addEventListener("load", () => { f.classList.add("ready"); slide.dataset.ready = "1"; });
+    el.appendChild(f);
+    slide.querySelector(".poster").after(el);
+    slide.dataset.mounted = play ? "playing" : "preloaded";
+    fitIg(el);
+    return;
   } else {
     el = document.createElement("iframe");
     el.src = embedUrl(it, play);
@@ -282,6 +396,22 @@ function mount(i, play = true) {
   slide.querySelector(".poster").after(el);
   slide.dataset.mounted = play ? "playing" : "preloaded";
 }
+// Measured from Instagram's embed: a 54px header, then the media in a 4:5 box
+// (reels sit in it as a 9:16 video with black bars), then the likes bar.
+const IG_HEADER = 54, IG_BOX = 1.25;
+function fitIg(box) {
+  const f = box.firstChild, W = box.clientWidth, H = box.clientHeight;
+  if (!f || !W || !H) return;
+  const boxH = W * IG_BOX;
+  const vw = f.dataset.kind === "p" ? W : boxH * 9 / 16, vh = boxH;
+  const left = (W - vw) / 2, top = IG_HEADER;
+  const s = Math.max(W / vw, H / vh) * 1.04;          // fill the frame, with a little spare so no edge peeks in
+  const tx = W / 2 - s * (left + vw / 2), ty = H / 2 - s * (top + vh / 2);
+  f.style.width = W + "px"; f.style.height = Math.ceil(IG_HEADER + boxH + 400) + "px";
+  f.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+}
+addEventListener("resize", () => document.querySelectorAll(".player.ig").forEach(fitIg));
+
 function unmount(i) {
   const slide = feed.children[i];
   if (!slide?.dataset.mounted) return;
@@ -313,13 +443,12 @@ function setCurrent(i) {
   const prev = current;
   current = i;
   if (prev >= 0) stopPlaying(prev);        // only the visible video plays
-  startPlaying(i);
+  if (!feed.children[i]?.dataset.gone && $("gate").hidden) startPlaying(i);
   startWatch(queue[i]);
   // Keep the feed endless: always have a few videos picked ahead.
-  while (queue.length - i < 3 && library.length) {
-    const pick = agent.pickNext();
-    appendSlide(pick.video, pick.note);
-  }
+  setCurrentTopUp();
+  // Skip past videos that were blocked or hidden after they joined the feed.
+  if (feed.children[i]?.dataset.gone) return;
   // Load the next video ahead of time so it starts instantly; free the ones far away.
   if (queue[i + 1] && canPreload(queue[i + 1])) mount(i + 1, false);
   [...feed.children].forEach((_, j) => { if (Math.abs(j - i) > 1) unmount(j); });
@@ -426,9 +555,11 @@ const agent = (() => {
   }
 
   function pickNext() {
-    const keepOut = Math.min(5, library.length - 1);
+    const all = window.pool ? window.pool() : library; // blocked and hidden videos left out
+    if (!all.length) return null;
+    const keepOut = Math.min(5, all.length - 1);
     const recent = new Set(keepOut > 0 ? queue.slice(-keepOut).map(v => v.id) : []);
-    const pool = library.filter(v => !recent.has(v.id));
+    const pool = all.filter(v => !recent.has(v.id));
     const unseen = pool.filter(v => !s.seen[v.id]);
     // Unseen videos come first. Once everything has been seen, the feed keeps
     // going: least-watched videos come back first, leaning towards what this
@@ -543,6 +674,7 @@ feed.addEventListener("click", async e => {
   if (e.target.closest(".like")) react(slide, it, 1);
   if (e.target.closest(".dislike")) react(slide, it, -1);
   if (e.target.closest(".comment")) openComments(it);
+  if (e.target.closest(".mod") && me.admin) openAdminSheet(it);
   if (e.target.closest(".open")) { agent.learn(it, 30); report({ videoId: it.id, action: "open" }); }
   if (e.target.closest(".share")) {
     agent.learn(it, 60); report({ videoId: it.id, action: "share" });
@@ -553,17 +685,21 @@ feed.addEventListener("click", async e => {
 });
 
 /* ================================================================
-   Likes, dislikes and comments
+   Likes, dislikes, comments, accounts and moderation
    Each viewer's own like/dislike is kept on their device and teaches their
-   agent. Totals and comments are shared through Firebase, if it is set up
-   in firebase-config.js. Without it, likes still work for the algorithm.
+   agent. Totals, comments, sign-in and admin tools use Firebase, once it is
+   set up in firebase-config.js. Without it, likes still work for the algorithm.
    ================================================================ */
 let reactions = {};   // videoId -> 1 (liked) or -1 (disliked), this viewer only
 let counts = {};      // videoId -> { likes, dislikes, comments } from everyone
-let fdb = null;       // Firestore, when configured
+let marks = {};       // videoId -> { blocked, ai } set by the admin
+let fdb = null, fauth = null; // Firestore and Auth, when configured
 let fileLibrary = []; // videos from links.txt (admin-added ones come from Firestore)
+let adminLibrary = [];
+const me = { user: null, profile: null, admin: false, banUntil: 0 };
 try { reactions = JSON.parse(localStorage.getItem("annur-reactions") || "{}"); } catch {}
 const fmt = n => !n ? "" : n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0) + "K";
+const $ = id => document.getElementById(id);
 
 function paintCounts(id) {
   [...feed.children].forEach(sl => {
@@ -601,72 +737,260 @@ function react(slide, v, value) {
   if (after === -1) { toast("Got it, you'll see less like this"); setTimeout(() => go(1), 500); }
 }
 
-let unsubComments = null, commentVideo = null;
+/* ---------- Settings: hide AI videos ---------- */
+let settings = { hideAi: false };
+try { Object.assign(settings, JSON.parse(localStorage.getItem("annur-settings") || "{}")); } catch {}
+function visible(v) { return !marks[v.id]?.blocked && !(settings.hideAi && isAiVideo(v, marks)); }
+function pool() { return library.filter(visible); }
+// Videos already in the feed that are now blocked or hidden get covered up.
+function refreshHidden() {
+  [...feed.children].forEach(sl => {
+    const v = queue[+sl.dataset.i]; if (!v) return;
+    const hide = !visible(v);
+    let cover = sl.querySelector(".gone");
+    if (hide && !cover) {
+      unmount(+sl.dataset.i);
+      cover = document.createElement("div"); cover.className = "gone";
+      cover.innerHTML = `<div>${marks[v.id]?.blocked ? "This video was removed" : "AI video hidden"}</div><span>Keep scrolling</span>`;
+      sl.querySelector(".frame").appendChild(cover);
+      sl.dataset.gone = "1";
+    } else if (!hide && cover) { cover.remove(); delete sl.dataset.gone; if (+sl.dataset.i === current) startPlaying(current); }
+  });
+  if (current >= 0 && feed.children[current]?.dataset.gone && queue.length > current + 1) setTimeout(() => go(1), 700);
+  setCurrentTopUp();
+}
+function setCurrentTopUp() {
+  while (current >= 0 && queue.length - current < 3 && pool().length) {
+    const pick = agent.pickNext(); if (!pick) break;
+    appendSlide(pick.video, pick.note);
+  }
+}
+function openSettings() {
+  $("setAi").checked = settings.hideAi;
+  const signed = !!me.user;
+  $("setAccount").hidden = !signed;
+  $("setSignedOut").hidden = signed || !fauth;
+  $("setNoFirebase").hidden = !!fauth;
+  if (signed) {
+    $("setName").value = me.profile?.name || "";
+    $("setEmail").textContent = me.user.email;
+    $("setAdmin").hidden = !me.admin;
+  }
+  $("settings").classList.add("open");
+}
+$("settingsBtn").onclick = openSettings;
+$("settings").addEventListener("click", e => { if (e.target.id === "settings" || e.target.closest(".close-sheet")) e.currentTarget.classList.remove("open"); });
+$("setAi").addEventListener("change", e => {
+  settings.hideAi = e.target.checked;
+  try { localStorage.setItem("annur-settings", JSON.stringify(settings)); } catch {}
+  refreshHidden();
+  toast(settings.hideAi ? "AI videos are hidden for you" : "AI videos can show again");
+});
+$("setOut").onclick = () => { fauth?.signOut(); $("settings").classList.remove("open"); };
+$("setSignedOut").onclick = () => { $("settings").classList.remove("open"); showGate(); };
+$("setNameForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const r = await saveName($("setName").value);
+  toast(r || "Name saved");
+});
+
+/* ---------- Confirm screen ---------- */
+function confirmBox(title, text, ok = "Confirm") {
+  return new Promise(resolve => {
+    $("cfTitle").textContent = title; $("cfText").textContent = text; $("cfOk").textContent = ok;
+    $("confirm").classList.add("open");
+    const done = v => { $("confirm").classList.remove("open"); $("cfOk").onclick = $("cfNo").onclick = null; resolve(v); };
+    $("cfOk").onclick = () => done(true); $("cfNo").onclick = () => done(false);
+  });
+}
+
+/* ---------- Sign-in gate and names ---------- */
+function showGate(step) {
+  const s = step || (me.user ? "name" : "google");
+  $("gGoogle").hidden = s !== "google"; $("gName").hidden = s !== "name";
+  $("gMsg").textContent = "";
+  if (s === "name") $("gNameIn").value = me.profile?.name || (me.user?.displayName || "").slice(0, 24);
+  $("gate").hidden = false;
+  if (current >= 0) stopPlaying(current);
+}
+function hideGate() {
+  if ($("gate").hidden) return;
+  $("gate").hidden = true;
+  if (current >= 0 && !feed.children[current]?.dataset.gone) startPlaying(current);
+}
+async function saveName(raw) {
+  const name = String(raw || "").replace(/\s+/g, " ").trim();
+  if (name.length < 2 || name.length > 24) return "Pick a name between 2 and 24 letters";
+  if (checkText(name)) return "Pick a different name";
+  if (!fdb || !me.user) return "Not signed in";
+  try {
+    const data = { name, email: me.user.email, photo: me.user.photoURL || "", at: firebase.firestore.FieldValue.serverTimestamp() };
+    await fdb.collection("users").doc(me.user.uid).set(data);
+    me.profile = { ...data };
+    return "";
+  } catch (e) { return "Couldn't save your name"; }
+}
+$("gGoogleBtn").onclick = async () => {
+  $("gMsg").textContent = "";
+  try { await fauth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+  catch (e) {
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") return fauth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+    if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
+    $("gMsg").textContent = e.code === "auth/unauthorized-domain" ? "This website isn't on Firebase's authorized domains yet." : "Couldn't sign in. Try again.";
+  }
+};
+$("gName").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("gNameBtn"); btn.disabled = true;
+  const r = await saveName($("gNameIn").value);
+  btn.disabled = false;
+  if (r) { $("gMsg").textContent = r; return; }
+  hideGate(); toast(`Welcome, ${me.profile.name}`);
+});
+
+/* ---------- Admin tools in the feed ---------- */
+let adminVideo = null;
+function openAdminSheet(v) {
+  adminVideo = v;
+  $("aTitle").textContent = v.caption || (PLATFORM[v.platform]?.label || "Video");
+  $("aAi").textContent = isAiVideo(v, marks) ? "Not an AI video" : "Mark as AI video";
+  $("aAi").disabled = (v.tags || []).includes("ai") && !marks[v.id]?.ai; // tagged in links.txt
+  $("adminSheet").classList.add("open");
+}
+$("adminSheet").addEventListener("click", e => { if (e.target.id === "adminSheet" || e.target.closest(".close-sheet")) e.currentTarget.classList.remove("open"); });
+function markRef(v) { return fdb.collection("marks").doc(v.id); }
+$("aAi").onclick = async () => {
+  const v = adminVideo; if (!v) return;
+  const ai = !isAiVideo(v, marks);
+  try { await markRef(v).set({ url: v.url, ai, by: me.user.email, at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); toast(ai ? "Marked as AI" : "No longer marked as AI"); }
+  catch { toast("Couldn't save"); }
+  $("adminSheet").classList.remove("open");
+};
+$("aBlock").onclick = async () => {
+  const v = adminVideo; if (!v) return;
+  $("adminSheet").classList.remove("open");
+  if (!await confirmBox("Block this video?", "It will be removed from everyone's feed. You can unblock it later on the admin page.", "Block video")) return;
+  try { await markRef(v).set({ url: v.url, blocked: true, by: me.user.email, at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); toast("Video blocked for everyone"); }
+  catch { toast("Couldn't block it"); }
+};
+
+/* ---------- Comments ---------- */
+let unsubComments = null, commentVideo = null, lastComments = [];
 const ago = ms => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d"; };
+const untilText = ms => ms > Date.now() + 50 * 365 * 864e5 ? "for good" : "until " + new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function paintCommentForm() {
+  const f = $("cForm"), out = $("cSignedOut"), ban = $("cBanned");
+  const banned = me.banUntil > Date.now();
+  f.hidden = !fdb || !me.user || !me.profile || banned;
+  out.hidden = !fdb || !!(me.user && me.profile);
+  ban.hidden = !(me.user && banned);
+  if (banned) ban.textContent = `An admin has stopped you from commenting ${untilText(me.banUntil)}.`;
+  if (me.profile) $("cAs").textContent = `Commenting as ${me.profile.name}`;
+}
+function renderComments() {
+  const list = $("cList");
+  list.innerHTML = !lastComments.length ? `<div class="cmuted">No comments yet. Start the conversation.</div>` :
+    lastComments.map(c => {
+      const mine = me.user && c.uid === me.user.uid;
+      const tools = me.admin ? `<a class="ctool" href="admin.html#u=${encodeURIComponent(c.uid || "")}" target="_blank" rel="noopener">View user</a><button class="ctool del" data-id="${esc(c.id)}">Remove</button>`
+        : (me.user && !mine) ? `<button class="ctool rep" data-id="${esc(c.id)}">Report</button>` : "";
+      return `<div class="cm"><b>${esc(c.name || "Someone")}</b><small>${c.at ? ago(c.at.toMillis()) : "now"}</small><div>${esc(c.text)}</div>${tools ? `<div class="ctools">${tools}</div>` : ""}</div>`;
+    }).join("");
+}
 function openComments(v) {
   commentVideo = v;
-  document.getElementById("comments").classList.add("open");
-  const list = document.getElementById("cList");
-  if (!fdb) {
-    list.innerHTML = `<div class="cmuted">Comments aren't switched on yet.</div>`;
-    document.getElementById("cForm").hidden = true;
-    return;
-  }
-  document.getElementById("cForm").hidden = false;
-  try { document.getElementById("cName").value = localStorage.getItem("annur-name") || ""; } catch {}
+  $("comments").classList.add("open");
+  const list = $("cList");
+  paintCommentForm();
+  if (!fdb) { list.innerHTML = `<div class="cmuted">Comments aren't switched on yet.</div>`; return; }
   list.innerHTML = `<div class="cmuted">Loading…</div>`;
   unsubComments?.();
-  unsubComments = fdb.collection("videos").doc(v.id).collection("comments").orderBy("at", "desc").limit(100)
+  unsubComments = fdb.collection("comments").where("videoId", "==", v.id).limit(300)
     .onSnapshot(snap => {
-      list.innerHTML = snap.empty ? `<div class="cmuted">No comments yet. Be the first.</div>` :
-        snap.docs.map(d => { const c = d.data(); return `<div class="cm"><b>${esc(c.name || "Someone")}</b><small>${c.at ? ago(c.at.toMillis()) : "now"}</small><div>${esc(c.text)}</div></div>`; }).join("");
+      lastComments = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at?.toMillis() || Date.now()) - (a.at?.toMillis() || Date.now()));
+      renderComments();
     }, () => { list.innerHTML = `<div class="cmuted">Couldn't load comments.</div>`; });
 }
-function closeComments() { document.getElementById("comments").classList.remove("open"); unsubComments?.(); unsubComments = null; }
-document.getElementById("cClose").onclick = closeComments;
-document.getElementById("comments").addEventListener("click", e => { if (e.target.id === "comments") closeComments(); });
-document.getElementById("cForm").addEventListener("submit", async e => {
+function closeComments() { $("comments").classList.remove("open"); unsubComments?.(); unsubComments = null; }
+$("cClose").onclick = closeComments;
+$("comments").addEventListener("click", e => { if (e.target.id === "comments") closeComments(); });
+$("cSignIn").onclick = () => { closeComments(); showGate(); };
+$("cList").addEventListener("click", async e => {
+  const b = e.target.closest("button.ctool"); if (!b) return;
+  const c = lastComments.find(x => x.id === b.dataset.id); if (!c) return;
+  if (b.classList.contains("del")) {
+    if (!await confirmBox("Remove this comment?", `"${c.text.slice(0, 120)}" by ${c.name}`, "Remove")) return;
+    try {
+      await fdb.collection("comments").doc(c.id).delete();
+      fdb.collection("videos").doc(c.videoId).set({ comments: firebase.firestore.FieldValue.increment(-1) }, { merge: true }).catch(() => {});
+      toast("Comment removed");
+    } catch { toast("Couldn't remove it"); }
+  }
+  if (b.classList.contains("rep")) {
+    if (!await confirmBox("Report this comment?", "An admin will look at it.", "Report")) return;
+    try {
+      await fdb.collection("flags").add({ uid: c.uid || "", name: c.name || "", email: "", text: c.text, videoId: c.videoId, reason: "reported", reporter: me.user.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+      toast("Thanks, an admin will take a look");
+    } catch { toast("Couldn't send the report"); }
+  }
+});
+$("cForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const name = document.getElementById("cName").value.trim().slice(0, 30) || "Someone";
-  const text = document.getElementById("cText").value.trim().slice(0, 300);
-  if (!text || !fdb || !commentVideo) return;
-  const btn = document.getElementById("cSend"); btn.disabled = true;
+  const text = $("cText").value.trim().slice(0, 300);
+  if (!text || !fdb || !commentVideo || !me.user || !me.profile) return;
+  const btn = $("cSend"); btn.disabled = true;
+  const reason = checkText(text);
   try {
-    localStorage.setItem("annur-name", name);
-    const ref = fdb.collection("videos").doc(commentVideo.id);
-    await ref.collection("comments").add({ name, text, at: firebase.firestore.FieldValue.serverTimestamp() });
-    await ref.set({ comments: firebase.firestore.FieldValue.increment(1) }, { merge: true });
-    document.getElementById("cText").value = "";
-    agent.feedback(commentVideo, 1.5);  // commenting means they cared about it
-  } catch { toast("Couldn't post your comment"); }
+    if (reason) {
+      // Not posted. The admin gets an alert with what was written.
+      await fdb.collection("flags").add({ uid: me.user.uid, name: me.profile.name, email: me.user.email, text, videoId: commentVideo.id, reason, reporter: me.user.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+      toast("Keep it kind. That comment wasn't posted and an admin was alerted.");
+    } else {
+      await fdb.collection("comments").add({ videoId: commentVideo.id, uid: me.user.uid, name: me.profile.name, text, at: firebase.firestore.FieldValue.serverTimestamp() });
+      await fdb.collection("videos").doc(commentVideo.id).set({ comments: firebase.firestore.FieldValue.increment(1) }, { merge: true });
+      agent.feedback(commentVideo, 1.5);  // commenting means they cared about it
+    }
+    $("cText").value = "";
+  } catch { toast(me.banUntil > Date.now() ? "You can't comment right now" : "Couldn't post your comment"); }
   btn.disabled = false;
 });
 
+/* ---------- Firebase start-up ---------- */
 function loadScript(src) {
   return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
 }
+function rebuildLibrary() {
+  const fileIds = new Set(fileLibrary.map(v => v.id));
+  const wasEmpty = !queue.length;
+  library = [...fileLibrary, ...adminLibrary.filter(v => !fileIds.has(v.id))];
+  if (wasEmpty && pool().length) { feed.innerHTML = ""; const p = agent.firstPick(); if (p) appendSlide(p.video, p.note); }
+}
+let unsubAdmin = [];
 async function startSharedData() {
   const cfg = window.FIREBASE_CONFIG;
   if (!cfg || !cfg.projectId) return;
   try {
     const V = "10.12.2";
     await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-app-compat.js`);
-    await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`);
+    await Promise.all([loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-auth-compat.js`), loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`)]);
     firebase.initializeApp(cfg);
-    fdb = firebase.firestore();
-    // Videos admins added on the admin page, live for everyone
+    fdb = firebase.firestore(); fauth = firebase.auth();
+    // Videos the admin added on the admin page, live for everyone
     fdb.collection("feed").onSnapshot(snap => {
-      const fromAdmins = snap.docs.map(d => {
+      adminLibrary = snap.docs.map(d => {
         const x = d.data(); let v;
         try { v = parseLink(x.url); } catch { return null; }
-        v.id = idFor(v); v.caption = x.caption || ""; v.tags = Array.isArray(x.tags) ? x.tags : [];
+        v.id = idFor(v); v.caption = x.caption || ""; v.tags = Array.isArray(x.tags) ? x.tags.slice() : [];
+        if (x.ai && !v.tags.includes("ai")) v.tags.push("ai");
         return v;
       }).filter(Boolean);
-      const fileIds = new Set(fileLibrary.map(v => v.id));
-      const wasEmpty = !library.length;
-      library = [...fileLibrary, ...fromAdmins.filter(v => !fileIds.has(v.id))];
-      if (wasEmpty && library.length) { feed.innerHTML = ""; const p = agent.firstPick(); appendSlide(p.video, p.note); }
+      rebuildLibrary();
     }, e => console.warn("Admin videos unavailable:", e));
+    // Blocked and AI marks
+    fdb.collection("marks").onSnapshot(snap => {
+      marks = {}; snap.docs.forEach(d => { marks[d.id] = d.data(); });
+      refreshHidden();
+    }, () => {});
     fdb.collection("videos").onSnapshot(snap => {
       snap.docChanges().forEach(ch => {
         const d = ch.doc.data();
@@ -674,7 +998,27 @@ async function startSharedData() {
         paintCounts(ch.doc.id);
       });
     }, () => {});
-  } catch (e) { console.warn("Shared likes and comments are off:", e); fdb = null; }
+
+    fauth.onAuthStateChanged(async user => {
+      unsubAdmin.forEach(f => f()); unsubAdmin = [];
+      me.user = user; me.profile = null; me.admin = isAdminEmail(user); me.banUntil = 0;
+      document.body.classList.toggle("is-admin", me.admin);
+      $("alertsBtn").hidden = true;
+      if (!user) { showGate("google"); paintCommentForm(); return; }
+      try { const p = await fdb.collection("users").doc(user.uid).get(); me.profile = p.exists ? p.data() : null; } catch {}
+      if (!me.profile) showGate("name"); else hideGate();
+      unsubAdmin.push(fdb.collection("bans").doc(user.uid).onSnapshot(d => {
+        me.banUntil = d.exists && d.data().until ? d.data().until.toMillis() : 0; paintCommentForm();
+      }, () => {}));
+      if (me.admin) {
+        unsubAdmin.push(fdb.collection("flags").onSnapshot(snap => {
+          const n = snap.size; $("alertsBtn").hidden = !n; $("alertsN").textContent = n;
+        }, () => {}));
+      }
+      paintCommentForm();
+      if ($("comments").classList.contains("open")) renderComments();
+    });
+  } catch (e) { console.warn("Shared likes and comments are off:", e); fdb = null; fauth = null; }
 }
 
 /* ================================================================
@@ -693,7 +1037,7 @@ async function startSharedData() {
   }
   // A shared link opens that video first; otherwise the agent picks.
   const shared = library.find(v => v.id === location.hash.slice(1));
-  if (shared) appendSlide(shared); else { const p = agent.firstPick(); appendSlide(p.video, p.note); }
+  if (shared) appendSlide(shared); else { const p = agent.firstPick(); if (p) appendSlide(p.video, p.note); }
 })();
 </script>
 </body>

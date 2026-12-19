@@ -52,3 +52,34 @@ function parseLinks(text) {
 function parseTags(t) {
   return [...new Set(String(t || "").split(",").map(x => x.trim().toLowerCase().replace(/^#/, "")).filter(Boolean))].slice(0, 12);
 }
+
+/* ---------- Accounts and moderation (shared by the feed and the admin page) ---------- */
+// The one admin account. Keep it the same as in firestore.rules.
+const ADMIN_EMAIL = "ahmetcakar@gmail.com";
+const isAdminEmail = user => !!user && user.emailVerified !== false && String(user.email || "").toLowerCase() === ADMIN_EMAIL;
+
+// Swearing and toxic-comment filter. Returns a short reason, or "" if the text is fine.
+// It sees through tricks like f*ck, sh1t, "f u c k" and fuuuck.
+const checkText = (() => {
+  const any = ["fuck", "shit", "bitch", "cunt", "nigger", "nigga", "faggot", "whore", "pussy", "motherfuck"]; // also inside longer words
+  const words = ["ass", "asshole", "bastard", "dick", "cock", "slut", "damn", "fag", "retard", "retarded", "kike", "spic", "chink", "tranny", "wtf", "stfu", "kys", "piss", "bullshit", "twat", "wanker", "prick", "hoe"];
+  const toxic = ["kill yourself", "kill urself", "go die", "hope you die", "i hate you", "shut up", "idiot", "moron", "stupid", "dumb", "loser", "ugly", "trash person", "disgusting person"];
+  const loose = w => w.split("").map(c => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "+").join("");
+  const reAny = new RegExp(any.map(loose).join("|"));
+  const reWord = new RegExp("\\b(" + words.map(loose).join("|") + ")(s|es|ed|ing|er|ers|y)?\\b");
+  const reToxic = new RegExp("\\b(" + toxic.map(t => t.split(" ").map(loose).join(" +")).join("|") + ")\\b");
+  const leet = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i", "|": "i", "*": "u" };
+  return text => {
+    let t = " " + String(text || "").toLowerCase().replace(/[013457@$!|*]/g, c => leet[c]) + " ";
+    t = t.replace(/[^a-z\s]/g, "").replace(/\s+/g, " ");
+    const joined = t.replace(/\b([a-z]) (?=[a-z]\b)/g, "$1"); // "f u c k" -> "fuck"
+    for (const s of [t, joined]) {
+      if (reAny.test(s.replace(/ /g, "")) || reAny.test(s) || reWord.test(s)) return "swearing";
+      if (reToxic.test(s)) return "toxic";
+    }
+    return "";
+  };
+})();
+
+// A video counts as AI-made if it has the "ai" tag in links.txt or the admin marked it.
+const isAiVideo = (v, marks) => (v.tags || []).includes("ai") || !!(marks && marks[v.id] && marks[v.id].ai);

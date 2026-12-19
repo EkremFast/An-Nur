@@ -39,6 +39,26 @@
   .item a { font-size: 13px; word-break: break-all; }
   .item small { display: block; color: var(--mute); }
   pre { background: rgba(0,0,0,.3); border: 1px solid var(--line); border-radius: 12px; padding: 12px; white-space: pre-wrap; word-break: break-all; min-height: 44px; margin: 10px 0 0; }
+  .tabs { display: flex; gap: 6px; margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 5px; }
+  .tabs button { flex: 1; border: 0; background: none; color: var(--mute); min-height: 40px; border-radius: 10px; font-weight: 600; }
+  .tabs button.on { background: rgba(255,255,255,.1); color: var(--ink); }
+  .pill { background: #dc2626; color: #fff; border-radius: 99px; font-size: 12px; padding: 1px 7px; margin-left: 4px; }
+  .check { display: flex; gap: 10px; align-items: center; margin-top: 12px; color: var(--mute); font-size: 14px; }
+  .check input { width: 18px; height: 18px; margin: 0; }
+  .danger { background: #dc2626; color: #fff; }
+  .ghost.bad { color: var(--bad); border-color: rgba(252,165,165,.35); }
+  .entry { padding: 12px 0; border-top: 1px solid var(--line); }
+  .entry:first-child { border-top: 0; }
+  .entry q { display: block; margin: 6px 0; font-size: 15px; overflow-wrap: anywhere; }
+  .entry .row { margin-top: 8px; }
+  .tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; padding: 2px 8px; border-radius: 99px; background: rgba(252,165,165,.15); color: var(--bad); margin-left: 6px; }
+  .tag.ok { background: rgba(134,239,172,.12); color: var(--good); }
+  .sub { font-size: 14px; color: var(--mute); margin: 18px 0 4px; font-weight: 600; }
+  .linkish { border: 0; background: none; color: var(--accent); padding: 0; font-weight: 700; }
+  .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal .box { background: #141828; border: 1px solid var(--line); border-radius: 20px; padding: 22px; max-width: 400px; width: 100%; }
+  .modal h3 { font: 400 28px/1.1 "Instrument Serif", Georgia, serif; margin: 0 0 8px; }
+  .modal p { overflow-wrap: anywhere; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -53,7 +73,7 @@
   <section id="live" hidden>
     <div class="card" id="signin">
       <h2>Sign in</h2>
-      <p class="mute">Admins sign in with their Google account. Only accounts on the admin list can add or remove videos.</p>
+      <p class="mute">Sign in with the admin Google account.</p>
       <div class="row"><button class="btn" id="googleBtn">Sign in with Google</button></div>
       <div class="msg err" id="signMsg"></div>
     </div>
@@ -64,27 +84,69 @@
           <div class="who"><img id="avatar" alt=""><div><b id="name"></b><br><span class="mute" id="email"></span></div></div>
           <button class="ghost" id="outBtn">Sign out</button>
         </div>
-        <div class="msg err" id="notAdmin" hidden>This account isn't an admin. In the Firebase console, add a document to the <b>admins</b> collection whose ID is exactly this email, then reload.</div>
+        <div class="msg err" id="notAdmin" hidden>This account isn't the admin account, so it can't use these tools.</div>
       </div>
 
       <div id="adminTools" hidden>
-        <div class="card">
-          <h2>Add videos</h2>
-          <p class="mute">Paste one or more links, one per line: YouTube, TikTok, Instagram, Facebook, Vimeo or a direct video file. They appear in everyone's feed straight away.</p>
-          <textarea id="links" placeholder="https://www.youtube.com/shorts/...&#10;https://www.instagram.com/reel/..."></textarea>
-          <input id="caption" maxlength="300" placeholder="Caption (optional)">
-          <input id="tags" placeholder="Tags, comma separated (optional), e.g. quran, reminder">
-          <div class="row"><button class="btn" id="addBtn">Add to feed</button></div>
-          <div class="msg" id="addMsg"></div>
+        <nav class="tabs">
+          <button data-tab="alerts" class="on">Alerts <span class="pill" id="alertCount" hidden>0</span></button>
+          <button data-tab="users">People</button>
+          <button data-tab="videos">Videos</button>
+        </nav>
+
+        <div data-pane="alerts">
+          <div class="card">
+            <h2>Alerts</h2>
+            <p class="mute">Comments the swear and toxic filter stopped (they were never posted), and comments people reported.</p>
+            <div id="alerts"></div>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="top"><h2>Added here (<span id="count">0</span>)</h2><span class="mute">Videos in links.txt aren't listed here</span></div>
-          <div id="list"></div>
+        <div data-pane="users" hidden>
+          <div class="card" id="userCard" hidden>
+            <div class="top"><h2 id="uName"></h2><button class="ghost" id="uBack">All people</button></div>
+            <p class="mute" id="uMeta"></p>
+            <div class="msg err" id="uBan"></div>
+            <div class="row" id="uActions"></div>
+            <h3 class="sub">Stopped or reported</h3><div id="uFlags"></div>
+            <h3 class="sub">Comments</h3><div id="uComments"></div>
+          </div>
+          <div class="card" id="usersCard">
+            <h2>People</h2>
+            <input id="uSearch" placeholder="Search by name or email">
+            <div id="users"></div>
+          </div>
+        </div>
+
+        <div data-pane="videos" hidden>
+          <div class="card">
+            <h2>Add videos</h2>
+            <p class="mute">Paste one or more links, one per line: YouTube, TikTok, Instagram, Facebook, Vimeo or a direct video file. They appear in everyone's feed straight away.</p>
+            <textarea id="links" placeholder="https://www.youtube.com/shorts/...&#10;https://www.instagram.com/reel/..."></textarea>
+            <input id="caption" maxlength="300" placeholder="Caption (optional)">
+            <input id="tags" placeholder="Tags, comma separated (optional), e.g. quran, reminder">
+            <label class="check"><input type="checkbox" id="isAi"> Made with AI (people who hide AI videos won't see it)</label>
+            <div class="row"><button class="btn" id="addBtn">Add to feed</button></div>
+            <div class="msg" id="addMsg"></div>
+          </div>
+          <div class="card">
+            <h2>Blocked and AI-marked</h2>
+            <p class="mute">Block videos or mark them as AI from the shield button while scrolling the feed.</p>
+            <div id="marks"></div>
+          </div>
+          <div class="card">
+            <div class="top"><h2>Added here (<span id="count">0</span>)</h2><span class="mute">Videos in links.txt aren't listed here</span></div>
+            <div id="list"></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
+
+  <div class="modal" id="confirm" hidden><div class="box">
+    <h3 id="cfTitle"></h3><p class="mute" id="cfText"></p>
+    <div class="row"><button class="ghost" id="cfNo">Cancel</button><button class="btn danger" id="cfOk"></button></div>
+  </div></div>
 
   <!-- Fallback without Firebase: format lines for links.txt -->
   <section id="offline" hidden>
@@ -127,7 +189,28 @@ if (!cfg || !cfg.projectId) {
     await load(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`);
     firebase.initializeApp(cfg);
     const auth = firebase.auth(), db = firebase.firestore();
-    let unsub = null, isAdmin = false;
+    const TS = firebase.firestore.Timestamp, now = () => firebase.firestore.FieldValue.serverTimestamp();
+    let subs = [], users = [], bans = {}, flags = [];
+    const when = t => t ? t.toDate().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "just now";
+    const FOREVER = new Date("9999-12-31T00:00:00Z");
+    const banLeft = uid => { const b = bans[uid]; return b && b.until && b.until.toMillis() > Date.now() ? b : null; };
+    const banText = b => b.until.toDate() >= new Date("9000-01-01") ? "Banned for good" : "Banned until " + when(b.until);
+
+    function confirmBox(title, text, ok) {
+      return new Promise(resolve => {
+        $("cfTitle").textContent = title; $("cfText").textContent = text; $("cfOk").textContent = ok;
+        $("confirm").hidden = false;
+        const done = v => { $("confirm").hidden = true; resolve(v); };
+        $("cfOk").onclick = () => done(true); $("cfNo").onclick = () => done(false);
+      });
+    }
+
+    // tabs
+    function tab(name) {
+      document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+      document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== name);
+    }
+    document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) tab(b.dataset.tab); });
 
     $("googleBtn").onclick = async () => {
       $("signMsg").textContent = "";
@@ -141,17 +224,126 @@ if (!cfg || !cfg.projectId) {
     };
     $("outBtn").onclick = () => auth.signOut();
 
-    auth.onAuthStateChanged(async user => {
-      unsub?.(); unsub = null;
+    auth.onAuthStateChanged(user => {
+      subs.forEach(f => f()); subs = [];
       $("signin").hidden = !!user; $("panel").hidden = !user;
       if (!user) return;
       $("avatar").src = user.photoURL || ""; $("avatar").hidden = !user.photoURL;
       $("name").textContent = user.displayName || "Signed in";
       $("email").textContent = user.email;
-      try { isAdmin = (await db.collection("admins").doc(user.email).get()).exists; } catch { isAdmin = false; }
-      $("notAdmin").hidden = isAdmin; $("adminTools").hidden = !isAdmin;
-      if (!isAdmin) return;
-      unsub = db.collection("feed").orderBy("at", "desc").onSnapshot(renderList, () => {});
+      const admin = isAdminEmail(user);
+      $("notAdmin").hidden = admin; $("adminTools").hidden = !admin;
+      if (!admin) return;
+      subs.push(db.collection("feed").orderBy("at", "desc").onSnapshot(renderList, () => {}));
+      subs.push(db.collection("marks").onSnapshot(renderMarks, () => {}));
+      subs.push(db.collection("flags").orderBy("at", "desc").limit(200).onSnapshot(s => { flags = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAlerts(); renderUser(); }, () => {}));
+      subs.push(db.collection("bans").onSnapshot(s => { bans = {}; s.docs.forEach(d => bans[d.id] = d.data()); renderAlerts(); renderUsers(); renderUser(); }, () => {}));
+      subs.push(db.collection("users").orderBy("at", "desc").limit(500).onSnapshot(s => { users = s.docs.map(d => ({ uid: d.id, ...d.data() })); renderUsers(); renderUser(); }, () => {}));
+      const h = location.hash;
+      if (h.startsWith("#u=")) { tab("users"); openUser(decodeURIComponent(h.slice(3))); }
+      else if (h === "#videos") tab("videos");
+    });
+
+    /* ----- alerts ----- */
+    function renderAlerts() {
+      $("alertCount").hidden = !flags.length; $("alertCount").textContent = flags.length;
+      $("alerts").innerHTML = !flags.length ? `<p class="mute">Nothing to check. All quiet.</p>` : flags.map(f => {
+        const b = banLeft(f.uid);
+        return `<div class="entry" data-id="${esc(f.id)}" data-uid="${esc(f.uid)}">
+          <button class="linkish open-user">${esc(f.name || "Unknown")}</button>
+          <span class="tag">${esc(f.reason === "reported" ? "reported" : f.reason)}</span>${b ? `<span class="tag">${esc(banText(b))}</span>` : ""}
+          <small class="mute" style="margin-left:6px">${esc(when(f.at))}</small>
+          <q>${esc(f.text)}</q>
+          <div class="row">
+            <button class="ghost bad ban" data-h="1">Ban 1 hour</button>
+            <button class="ghost bad ban" data-h="24">1 day</button>
+            <button class="ghost bad ban" data-h="168">7 days</button>
+            <button class="ghost bad ban" data-h="0">Ban for good</button>
+            <button class="ghost dismiss">Dismiss</button>
+          </div></div>`;
+      }).join("");
+    }
+    async function ban(uid, hours) {
+      if (!uid) return;
+      const u = users.find(x => x.uid === uid) || flags.find(x => x.uid === uid) || {};
+      const label = hours ? (hours < 24 ? `${hours} hour` : `${hours / 24} day${hours > 24 ? "s" : ""}`) : "good";
+      if (!await confirmBox(`Ban ${u.name || "this person"}?`, `They won't be able to comment ${hours ? "for " + label : "ever again, unless you unban them"}. They can still watch.`, hours ? `Ban for ${label}` : "Ban for good")) return;
+      const until = hours ? new Date(Date.now() + hours * 3600e3) : FOREVER;
+      try { await db.collection("bans").doc(uid).set({ until: TS.fromDate(until), name: u.name || "", email: u.email || "", by: auth.currentUser.email, at: now() }); }
+      catch (e) { alertErr(e); }
+    }
+    async function unban(uid) {
+      if (!await confirmBox("Unban?", "They'll be able to comment again.", "Unban")) return;
+      try { await db.collection("bans").doc(uid).delete(); } catch (e) { alertErr(e); }
+    }
+    const alertErr = e => console.warn("Admin action failed:", e);
+    document.body.addEventListener("click", async e => {
+      const t = e.target;
+      const entry = t.closest("[data-uid]");
+      if (t.closest(".open-user") && entry) { tab("users"); openUser(entry.dataset.uid); }
+      if (t.closest(".ban") && entry) ban(entry.dataset.uid, +t.closest(".ban").dataset.h);
+      if (t.closest(".unban") && entry) unban(entry.dataset.uid);
+      if (t.closest(".dismiss") && entry) db.collection("flags").doc(entry.dataset.id).delete().catch(() => {});
+      if (t.closest(".delc")) {
+        const id = t.closest(".delc").dataset.id, vid = t.closest(".delc").dataset.v;
+        if (!await confirmBox("Remove this comment?", "It will disappear for everyone.", "Remove")) return;
+        try { await db.collection("comments").doc(id).delete(); db.collection("videos").doc(vid).set({ comments: firebase.firestore.FieldValue.increment(-1) }, { merge: true }).catch(() => {}); openUser(currentUser); } catch {}
+      }
+    });
+
+    /* ----- people ----- */
+    function renderUsers() {
+      const q = $("uSearch").value.trim().toLowerCase();
+      const list = users.filter(u => !q || (u.name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q));
+      $("users").innerHTML = !list.length ? `<p class="mute">${users.length ? "No one matches." : "No one has signed up yet."}</p>` : list.map(u => {
+        const b = banLeft(u.uid), n = flags.filter(f => f.uid === u.uid).length;
+        return `<div class="entry" data-uid="${esc(u.uid)}"><button class="linkish open-user">${esc(u.name)}</button>
+          ${b ? `<span class="tag">${esc(banText(b))}</span>` : ""}${n ? `<span class="tag">${n} alert${n > 1 ? "s" : ""}</span>` : ""}
+          <br><small class="mute">${esc(u.email)} · joined ${esc(when(u.at))}</small></div>`;
+      }).join("");
+    }
+    $("uSearch").addEventListener("input", renderUsers);
+    let currentUser = null, userComments = [];
+    async function openUser(uid) {
+      currentUser = uid;
+      $("userCard").hidden = false; $("usersCard").hidden = true;
+      renderUser();
+      try {
+        const s = await db.collection("comments").where("uid", "==", uid).limit(100).get();
+        userComments = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at?.toMillis() || 0) - (a.at?.toMillis() || 0));
+      } catch { userComments = []; }
+      renderUser();
+    }
+    $("uBack").onclick = () => { currentUser = null; $("userCard").hidden = true; $("usersCard").hidden = false; history.replaceState(null, "", location.pathname); };
+    function renderUser() {
+      if (!currentUser) return;
+      const uid = currentUser;
+      const u = users.find(x => x.uid === uid) || flags.find(x => x.uid === uid) || {};
+      const b = banLeft(uid), uf = flags.filter(f => f.uid === uid);
+      $("userCard").dataset.uid = uid;
+      $("uName").textContent = u.name || "Unknown";
+      $("uMeta").textContent = [u.email, u.at ? "joined " + when(u.at) : ""].filter(Boolean).join(" · ");
+      $("uBan").textContent = b ? banText(b) : "";
+      $("uActions").innerHTML = (b ? `<button class="ghost unban">Unban</button>` : "") +
+        `<button class="ghost bad ban" data-h="1">Ban 1 hour</button><button class="ghost bad ban" data-h="24">1 day</button><button class="ghost bad ban" data-h="168">7 days</button><button class="ghost bad ban" data-h="0">Ban for good</button>`;
+      $("uFlags").innerHTML = !uf.length ? `<p class="mute">Nothing.</p>` : uf.map(f => `<div class="entry" data-id="${esc(f.id)}" data-uid="${esc(uid)}"><span class="tag">${esc(f.reason)}</span><small class="mute" style="margin-left:6px">${esc(when(f.at))}</small><q>${esc(f.text)}</q><button class="ghost dismiss">Dismiss</button></div>`).join("");
+      $("uComments").innerHTML = !userComments.length ? `<p class="mute">No comments.</p>` : userComments.map(c => `<div class="entry"><small class="mute">${esc(when(c.at))}</small><q>${esc(c.text)}</q><button class="ghost bad delc" data-id="${esc(c.id)}" data-v="${esc(c.videoId)}">Remove</button></div>`).join("");
+    }
+
+    /* ----- videos ----- */
+    function renderMarks(snap) {
+      const docs = snap.docs.filter(d => d.data().blocked || d.data().ai);
+      $("marks").innerHTML = !docs.length ? `<p class="mute">None yet.</p>` : docs.map(d => {
+        const x = d.data();
+        return `<div class="item" data-id="${esc(d.id)}"><div class="thumb">${x.blocked ? "Blocked" : "AI"}</div>
+          <div><a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.url)}</a><small>${x.blocked ? "Hidden from everyone" : ""}${x.blocked && x.ai ? " · " : ""}${x.ai ? "Marked as AI" : ""} · ${esc(when(x.at))}</small></div>
+          <div style="display:flex;flex-direction:column;gap:6px">${x.blocked ? `<button class="ghost unblock">Unblock</button>` : ""}${x.ai ? `<button class="ghost unai">Not AI</button>` : ""}</div></div>`;
+      }).join("");
+    }
+    $("marks").addEventListener("click", e => {
+      const id = e.target.closest(".item")?.dataset.id; if (!id) return;
+      if (e.target.closest(".unblock")) db.collection("marks").doc(id).set({ blocked: false }, { merge: true }).catch(() => {});
+      if (e.target.closest(".unai")) db.collection("marks").doc(id).set({ ai: false }, { merge: true }).catch(() => {});
     });
 
     function renderList(snap) {
@@ -162,15 +354,14 @@ if (!cfg || !cfg.projectId) {
         return `<div class="item" data-id="${esc(d.id)}">
           <div class="thumb" ${thumb}>${v.platform === "youtube" ? "" : esc(v.platform || "")}</div>
           <div><a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.url)}</a>
-            <small>${esc(x.caption || "No caption")}${x.tags?.length ? " · " + esc(x.tags.map(t => "#" + t).join(" ")) : ""}</small></div>
+            <small>${esc(x.caption || "No caption")}${x.tags?.length ? " · " + esc(x.tags.map(t => "#" + t).join(" ")) : ""}${x.ai ? " · AI" : ""}</small></div>
           <button class="ghost del">Remove</button>
         </div>`;
       }).join("");
     }
-
     $("list").addEventListener("click", async e => {
       const b = e.target.closest(".del"); if (!b) return;
-      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to remove"; return; }
+      if (!await confirmBox("Remove this video?", "It will leave everyone's feed.", "Remove")) return;
       b.disabled = true;
       try { await db.collection("feed").doc(b.closest(".item").dataset.id).delete(); } catch { b.textContent = "Couldn't remove"; }
     });
@@ -179,7 +370,7 @@ if (!cfg || !cfg.projectId) {
       const links = $("links").value.split(/\s+/).filter(Boolean);
       if (!links.length) return;
       $("addBtn").disabled = true;
-      const caption = $("caption").value.trim().slice(0, 300), tags = parseTags($("tags").value);
+      const caption = $("caption").value.trim().slice(0, 300), tags = parseTags($("tags").value), ai = $("isAi").checked;
       let added = 0; const errors = [];
       for (const link of links) {
         try {
@@ -188,14 +379,14 @@ if (!cfg || !cfg.projectId) {
           const id = idFor(v);
           const ref = db.collection("feed").doc(id);
           if ((await ref.get()).exists) throw new Error("already in the feed");
-          await ref.set({ url: v.url, caption, tags, addedBy: auth.currentUser.email, at: firebase.firestore.FieldValue.serverTimestamp() });
+          await ref.set({ url: v.url, caption, tags, ai, addedBy: auth.currentUser.email, at: now() });
           added++;
         } catch (e) { errors.push(`${link}: ${/permission/i.test(e.message) ? "your account isn't allowed to add videos" : e.message}`); }
       }
       $("addMsg").className = "msg " + (errors.length ? "err" : "ok");
       $("addMsg").textContent = (added ? `Added ${added} video${added > 1 ? "s" : ""}. Everyone can see ${added > 1 ? "them" : "it"} now.` : "") + (errors.length ? (added ? "\n" : "") + "Not added:\n" + errors.join("\n") : "");
       $("links").value = errors.map(e => e.split(": ")[0]).join("\n");
-      if (!errors.length) { $("caption").value = ""; $("tags").value = ""; }
+      if (!errors.length) { $("caption").value = ""; $("tags").value = ""; $("isAi").checked = false; }
       $("addBtn").disabled = false;
     };
   })().catch(e => { $("signMsg").textContent = "Couldn't load Firebase. " + (e?.message || ""); });

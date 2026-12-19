@@ -2,31 +2,53 @@ rules_version = '2';
 // Paste these into Firebase console -> Firestore Database -> Rules, then Publish.
 service cloud.firestore {
   match /databases/{db}/documents {
+    // The one admin account. To change it, edit this line and ADMIN_EMAIL in links.js.
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email == 'ahmetcakar@gmail.com';
+    }
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function banned() {
+      return exists(/databases/$(db)/documents/bans/$(me()))
+          && get(/databases/$(db)/documents/bans/$(me())).data.until > request.time;
+    }
     // A counter may stay the same or move by one of the allowed steps.
     function step(f, allowed) {
       return request.resource.data.get(f, 0) == resource.data.get(f, 0)
           || (request.resource.data.get(f, 0) - resource.data.get(f, 0)) in allowed;
     }
 
-    // Admins: one document per admin in the "admins" collection, named by their
-    // Google email (for example admins/you@gmail.com). Add or remove admins in the
-    // Firebase console; the site can't change this list.
-    function isAdmin() {
-      return request.auth != null && request.auth.token.email_verified == true
-          && exists(/databases/$(db)/documents/admins/$(request.auth.token.email));
-    }
-    match /admins/{email} {
-      allow read: if request.auth != null && request.auth.token.email == email;
-      allow write: if false;
+    // Profiles: the name each person picks, tied to their Google account.
+    match /users/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow create, update: if signedIn() && me() == uid
+                    && request.resource.data.keys().hasOnly(['name', 'email', 'photo', 'at'])
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 24;
+      allow delete: if isAdmin();
     }
 
-    // Videos added on the admin page. Everyone can see them; only admins can change them.
+    // Bans: until = when it ends (far in the future for a permanent ban).
+    match /bans/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // Videos added on the admin page. Everyone can see them; only the admin can change them.
     match /feed/{id} {
       allow read: if true;
       allow create, update: if isAdmin()
-                    && request.resource.data.keys().hasOnly(['url', 'caption', 'tags', 'addedBy', 'at'])
+                    && request.resource.data.keys().hasOnly(['url', 'caption', 'tags', 'ai', 'addedBy', 'at'])
                     && request.resource.data.url is string && request.resource.data.url.size() < 500;
       allow delete: if isAdmin();
+    }
+
+    // Admin marks on any video (also links.txt ones): blocked for everyone, or AI-made.
+    match /marks/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Like / dislike / comment totals per video. Anyone can read.
@@ -36,19 +58,33 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasOnly(['likes', 'dislikes', 'comments'])
                     && request.resource.data.values().hasOnly([1, -1, 0]);
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes', 'comments'])
-                    && step('likes', [1, -1]) && step('dislikes', [1, -1]) && step('comments', [1]);
+                    && step('likes', [1, -1]) && step('dislikes', [1, -1]) && step('comments', [1, -1]);
+    }
 
-      // Comments: anyone can read and post. Nobody can edit; delete them in the console.
-      match /comments/{commentId} {
-        allow read: if true;
-        allow create: if request.resource.data.keys().hasOnly(['name', 'text', 'at'])
-                      && request.resource.data.name is string && request.resource.data.name.size() <= 30
-                      && request.resource.data.text is string && request.resource.data.text.size() > 0
-                      && request.resource.data.text.size() <= 300
-                      && request.resource.data.at == request.time;
-        allow update: if false;
-        allow delete: if isAdmin();
-      }
+    // Comments: anyone can read. Signed-in people who aren't banned can post,
+    // under the name on their profile. Nobody can edit; the admin can delete.
+    match /comments/{id} {
+      allow read: if true;
+      allow create: if signedIn() && !banned()
+                    && request.resource.data.keys().hasOnly(['videoId', 'uid', 'name', 'text', 'at'])
+                    && request.resource.data.uid == me()
+                    && request.resource.data.name == get(/databases/$(db)/documents/users/$(me())).data.name
+                    && request.resource.data.videoId is string && request.resource.data.videoId.size() < 40
+                    && request.resource.data.text is string && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 300
+                    && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Alerts for the admin: comments the filter stopped, and comments people reported.
+    match /flags/{id} {
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'text', 'videoId', 'reason', 'reporter', 'at'])
+                    && request.resource.data.reporter == me()
+                    && request.resource.data.text is string && request.resource.data.text.size() <= 300
+                    && request.resource.data.at == request.time;
+      allow read, update, delete: if isAdmin();
     }
   }
 }
