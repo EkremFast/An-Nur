@@ -540,7 +540,12 @@ const agent = (() => {
   function features(v) {
     const f = ["platform:" + v.platform, "video:" + v.id];
     (v.tags || []).forEach(t => f.push("tag:" + t));
-    if (v.creator) f.push("creator:" + v.creator);
+    // Title, channel and language come from the finder's video check (ai.json), when it has one.
+    const meta = (window.AI_AUTO || {})[v.id];
+    const creator = v.creator || (meta && meta.channel ? String(meta.channel).toLowerCase() : "");
+    if (creator) f.push("creator:" + creator);
+    const lang = detectLang([v.caption, meta && meta.title].filter(Boolean).join(" "));
+    if (lang) f.push("lang:" + lang);
     return f;
   }
   // Predicted reward for this viewer
@@ -606,7 +611,7 @@ const agent = (() => {
       const tries = Math.min(...features(v).filter(k => !k.startsWith("video:")).map(k => s.n[k] || 0));
       const curiosity = 0.5 * Math.sqrt(logR / (1 + tries));  // try things it knows little about
       const views = s.seen[v.id]?.views || 0;
-      const score = predict(v) + 0.5 * popularity(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.05;
+      const score = predict(v) + 0.5 * popularity(v) + curiosity + (loop && views <= minViews ? 0.6 : 0) - 0.1 * Math.log2(1 + views) + Math.random() * 0.25; // a shuffle, so the order is never the same
       if (score > bestScore) { bestScore = score; best = v; }
     }
     return { video: best, note: noteFor(best) };

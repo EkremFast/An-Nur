@@ -103,3 +103,16 @@ const isAiVideo = (v, marks) => {
   const auto = typeof window !== "undefined" && window.AI_AUTO;
   return !!(auto && auto[v.id] && auto[v.id].ai) && !(m && m.ai === false && m.aiChecked);
 };
+
+// Rough language of a title or caption, so the algorithm can learn which languages someone watches.
+function detectLang(text) {
+  const t = String(text || "");
+  if (!t.trim()) return "";
+  const arabic = (t.match(/[\u0600-\u06FF\u0750-\u077F]/g) || []).length;
+  const letters = (t.match(/\p{L}/gu) || []).length || 1;
+  if (arabic / letters > 0.3) return "ar";
+  if (/[ğışİĞŞçöüÇÖÜ]/.test(t) || /\b(ve|bir|bu|için|değil|nasıl|neden|çok|olan|gibi|ile|kuran|allah'ın|peygamber|sohbet|hz)\b/i.test(t)) return "tr";
+  if (/[\u0400-\u04FF]/.test(t)) return "ru";
+  if (/[a-z]/i.test(t)) return "en";
+  return "";
+}
