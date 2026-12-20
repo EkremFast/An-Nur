@@ -443,22 +443,27 @@ function mount(i, play = true) {
 // Measured from Instagram's embed: a 54px header, then the media in a 4:5 box
 // (reels sit in it as a 9:16 video with black bars), then the likes bar.
 const IG_HEADER = 54, IG_BOX = 1.25;
-// Reel lengths. Instagram won't tell other sites how long a reel is, so the site learns it:
-// the first time anyone taps Replay, the time since they pressed play is saved (the shortest
-// report wins). From then on, that reel goes back to the start by itself for everyone.
-const igLengths = {};
+// Reel lengths. Instagram won't tell other sites how long a reel is, so each viewer's own
+// browser learns it from their Replay taps. One tap proves nothing (people restart early),
+// so a length counts only once two taps land within 1.5 seconds of each other. It is never
+// shared, so one person's early tap can't cut a reel short for anyone else.
+const IG_LEN_KEY = "annur.igLengths";
+const igLengths = (() => { try { return JSON.parse(localStorage.getItem(IG_LEN_KEY)) || {}; } catch { return {}; } })();
 function igLength(id) {
-  const a = (window.AI_AUTO || {})[id]?.duration, b = igLengths[id];
-  return Math.min(a > 0 ? a : Infinity, b > 0 ? b : Infinity);
+  const a = (window.AI_AUTO || {})[id]?.duration;
+  if (a > 0) return a;
+  const r = (igLengths[id] || []).slice().sort((x, y) => x - y);
+  for (let k = r.length - 1; k > 0; k--) if (r[k] - r[k - 1] <= 1.5) return r[k]; // the longest agreeing pair
+  return Infinity;
 }
 function learnIgLength(slide) {
   const v = queue[+slide.dataset.i];
   if (!v || !slide._igStart) return;
   const secs = Math.round((performance.now() - slide._igStart) / 100) / 10;
   slide._igStart = 0;
-  if (secs < 3 || secs > 600 || secs >= igLength(v.id)) return;
-  igLengths[v.id] = secs;
-  if (fdb) fdb.collection("lengths").doc(v.id).set({ s: secs }).catch(() => {});
+  if (secs < 3 || secs > 600) return;
+  igLengths[v.id] = [...(igLengths[v.id] || []), secs].slice(-6);
+  try { localStorage.setItem(IG_LEN_KEY, JSON.stringify(igLengths)); } catch {}
 }
 function igReset(slide) {
   const f = slide.querySelector(".player.ig iframe"); if (!f) return;
@@ -1139,7 +1144,6 @@ async function startSharedData() {
       }).filter(Boolean);
       rebuildLibrary();
     }, e => console.warn("Admin videos unavailable:", e));
-    fdb.collection("lengths").onSnapshot(snap => { snap.docs.forEach(d => { igLengths[d.id] = d.data().s; }); }, () => {});
     // Blocked and AI marks
     fdb.collection("marks").onSnapshot(snap => {
       marks = {}; snap.docs.forEach(d => { marks[d.id] = d.data(); });
