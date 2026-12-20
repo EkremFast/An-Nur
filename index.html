@@ -337,24 +337,25 @@ const ytApi = new Promise(resolve => {
 });
 function ytApply(slide, play) {
   const p = slide._yt; if (!p?.playVideo) return;
-  if (sound && !forcedMute) { p.unMute(); p.setVolume(100); } else p.mute();
+  if (sound && !forcedMute && !slide._muted) { p.unMute(); p.setVolume(100); } else p.mute();
   if (!play) return p.pauseVideo();
   p.playVideo();
-  // Browsers block sound until the visitor has tapped the page once. If that
-  // stopped the video, play it muted and ask for a tap.
+  // A video must never sit on YouTube's play button. If it hasn't started, nudge it; if the
+  // browser still holds it back (it does that for videos with sound), start it muted.
+  // Sound comes back on the next tap or key press.
   clearTimeout(slide._chk);
+  const mine = () => +slide.dataset.i === current && slide._yt?.getPlayerState;
+  const going = () => [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(slide._yt.getPlayerState());
   slide._chk = setTimeout(() => {
-    if (+slide.dataset.i !== current || !slide._yt?.getPlayerState) return;
-    const st = slide._yt.getPlayerState();
-    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
-      // Only a page nobody has touched yet gets its sound blocked; once they have tapped,
-      // scrolled with a finger or pressed a key, a slow start is just loading, so keep the sound.
-      const blocked = navigator.userActivation ? !navigator.userActivation.hasBeenActive : true;
-      if (blocked && !p.isMuted()) { forcedMute = true; paintSound(); p.mute(); }
-      p.playVideo();
-      setTimeout(() => { if (+slide.dataset.i === current && slide._yt?.getPlayerState && slide._yt.getPlayerState() !== YT.PlayerState.PLAYING) slide._yt.playVideo(); }, 1500);
-    }
-  }, 1500);
+    if (!mine() || going()) return;
+    p.playVideo();
+    slide._chk = setTimeout(() => {
+      if (!mine() || going()) return;
+      // Later videos then start muted right away instead of waiting here too.
+      slide._muted = true; forcedMute = true; p.mute(); p.playVideo();
+      slide._chk = setTimeout(() => { if (mine() && !going()) slide._yt.playVideo(); }, 1500);
+    }, 900);
+  }, 900);
 }
 
 function mount(i, play = true) {
@@ -470,6 +471,10 @@ function igReset(slide) {
 // A tap inside Instagram's player moves focus into it: that's when the reel starts.
 addEventListener("blur", () => setTimeout(() => {
   const slide = feed.children[current];
+  // A tap on a YouTube video that had to start muted turns its sound on.
+  if (slide?._muted && slide._yt?.getIframe && document.activeElement === slide._yt.getIframe()) {
+    slide._muted = false; forcedMute = false; ytApply(slide, true); document.activeElement.blur(); return;
+  }
   const f = slide?.querySelector(".player.ig iframe");
   if (!f || document.activeElement !== f) return;
   slide.querySelector(".igReplay").hidden = false;
@@ -735,15 +740,16 @@ function applySound() {
   else if (el?.tagName === "VIDEO") el.muted = !(sound && !forcedMute);
   else if (queue[current]?.platform !== "instagram") { unmount(current); mount(current); }
 }
-// Sound turns on by itself as soon as the browser allows it: on any tap, key, swipe, scroll
-// or when the next video comes up. No button to press.
-const canSound = e => (navigator.userActivation ? navigator.userActivation.hasBeenActive : !!e && /^(pointerdown|keydown|touchend|click)$/.test(e.type));
+// Sound is always on. Only when the browser refuses it does a video play muted, and then the
+// next tap anywhere (or a key press) turns the sound back on. No button to press.
 function autoUnmute(e) {
-  if (!forcedMute || !canSound(e)) return;
-  forcedMute = false; paintSound(); applySound();
+  // Sound comes back on a real tap or key press: those are what browsers accept.
+  if (!e || !/^(click|keydown)$/.test(e.type)) return;
+  const slide = feed.children[current];
+  if (!forcedMute && !slide?._muted) return;
+  forcedMute = false; if (slide) slide._muted = false; applySound();
 }
-["pointerdown", "pointerup", "keydown", "touchend", "click", "wheel"].forEach(t => addEventListener(t, autoUnmute, { capture: true, passive: true }));
-feed.addEventListener("scroll", autoUnmute, { passive: true });
+["click", "keydown"].forEach(t => addEventListener(t, autoUnmute, { capture: true, passive: true }));
 paintSound();
 
 /* ================================================================
