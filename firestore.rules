@@ -88,16 +88,6 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Instagram reel lengths the site learns, so reels can go back to the start by themselves.
-    // Anyone signed in can report one; a new report must be shorter than the saved one.
-    match /lengths/{id} {
-      allow read: if true;
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['s'])
-                    && request.resource.data.s is number && request.resource.data.s >= 3 && request.resource.data.s <= 600;
-      allow update: if signedIn() && request.resource.data.keys().hasOnly(['s'])
-                    && request.resource.data.s is number && request.resource.data.s >= 3 && request.resource.data.s < resource.data.s;
-    }
-
     // Alerts for the admin: comments the filter stopped, and comments people reported.
     match /flags/{id} {
       allow create: if signedIn()
