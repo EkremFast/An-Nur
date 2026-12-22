@@ -133,14 +133,17 @@ function render() {
 let player = null, forcedMute = false; // try with sound first; muted only if the browser blocks it
 const ytApi = new Promise(r => { window.onYouTubeIframeAPIReady = r; const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(t); });
 const paintTap = () => {};
-// Sound turns on by itself as soon as the browser allows it (any tap, key, swipe or scroll).
-function autoUnmute(e) {
-  if (!forcedMute) return;
-  if (navigator.userActivation ? !navigator.userActivation.hasBeenActive : !(e && /^(pointerdown|keydown|touchend|click)$/.test(e.type))) return;
+// Sound is always on. Only when the browser refuses it does a video play muted; the next tap
+// anywhere (on the video too) or key press turns the sound back on.
+function soundOn() {
   forcedMute = false; try { player?.unMute(); player?.setVolume(100); player?.playVideo(); } catch {}
 }
-["pointerdown", "pointerup", "keydown", "touchend", "click", "wheel"].forEach(t => addEventListener(t, autoUnmute, { capture: true, passive: true }));
-feed.addEventListener("scroll", autoUnmute, { passive: true });
+function autoUnmute(e) { if (forcedMute || player?.isMuted?.()) soundOn(); }
+["click", "keydown"].forEach(t => addEventListener(t, autoUnmute, { capture: true, passive: true }));
+// A tap inside YouTube's player never reaches this page, but it moves focus into the player.
+addEventListener("blur", () => setTimeout(() => {
+  if (player?.getIframe && document.activeElement === player.getIframe() && (forcedMute || player.isMuted())) { soundOn(); document.activeElement.blur(); }
+}, 0));
 const io = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting || e.intersectionRatio < .6) return;
   const i = +e.target.dataset.i; if (i === current) return;
@@ -159,11 +162,17 @@ const io = new IntersectionObserver(es => es.forEach(e => {
           player = p;
           if (!forcedMute) { p.unMute(); p.setVolume(100); }
           p.playVideo();
+          // Never leave a video on YouTube's play button: nudge it, then start it muted if the
+          // browser won't play it with sound.
+          const going = () => [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(p.getPlayerState());
           setTimeout(() => {
-            if (player !== p || !el.isConnected) return;
-            const st = p.getPlayerState();
-            if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { if (!p.isMuted() && navigator.userActivation && !navigator.userActivation.hasBeenActive) { forcedMute = true; p.mute(); } p.playVideo(); }
-          }, 1500);
+            if (player !== p || !el.isConnected || going()) return;
+            p.playVideo();
+            setTimeout(() => {
+              if (player !== p || !el.isConnected || going()) return;
+              forcedMute = true; p.mute(); p.playVideo();
+            }, 900);
+          }, 900);
         } } });
       });
     }
